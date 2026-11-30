@@ -3,19 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>新竹微縮城市 3D 互動地圖</title>
+    <title>新竹 3D 互動城市 - 超寫實高樓街區擴充版</title>
     <style>
-        body { margin: 0; overflow: hidden; font-family: sans-serif; background: #0b192c; }
+        body { margin: 0; overflow: hidden; font-family: "Microsoft JhengHei", sans-serif; background: #071120; }
         #canvas-container { width: 100vw; height: 100vh; display: block; }
         
-        /* 老師風格的高密度 3D 浮動標籤看板 */
+        /* 3D 浮動地名看板 */
         .station-label {
             position: absolute;
-            background: rgba(255, 255, 255, 0.95);
+            background: rgba(255, 255, 255, 0.94);
             border: 2px solid #2563eb;
-            padding: 4px 10px;
-            border-radius: 6px;
-            box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+            padding: 5px 11px;
+            border-radius: 8px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.38);
             font-size: 12px;
             font-weight: bold;
             color: #1e3a8a;
@@ -23,68 +23,117 @@
             pointer-events: auto;
             transform: translate(-50%, -100%);
             white-space: nowrap;
-            transition: transform 0.2s, background 0.2s;
+            transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
         }
         .station-label:hover {
-            background: #eff6ff;
-            transform: translate(-50%, -105%) scale(1.05);
-            border-color: #1d4ed8;
+            background: #2563eb;
+            color: #ffffff;
+            transform: translate(-50%, -110%) scale(1.08);
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.5);
+            z-index: 20;
         }
-        .station-label .sub { font-size: 10px; color: #64748b; font-weight: normal; }
+        .station-label .sub { font-size: 10px; color: #64748b; font-weight: normal; display: block; }
+        .station-label:hover .sub { color: #dbeafe; }
 
-        /* 主角與 NPC 專屬頭頂標籤 */
-        #player-badge {
-            position: absolute; background: #f97316; color: white; padding: 3px 8px; border-radius: 12px;
-            font-size: 11px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.3); pointer-events: none;
-            transform: translate(-50%, -100%); white-space: nowrap; border: 2px solid #fff;
-        }
-        #lumberjack-badge {
-            position: absolute; background: #dc2626; color: white; padding: 2px 6px; border-radius: 10px;
-            font-size: 10px; font-weight: bold; box-shadow: 0 2px 6px rgba(0,0,0,0.3); pointer-events: none;
-            transform: translate(-50%, -100%); white-space: nowrap; border: 1px solid #fff;
-        }
-        #gardener-badge {
-            position: absolute; background: #16a34a; color: white; padding: 2px 6px; border-radius: 10px;
-            font-size: 10px; font-weight: bold; box-shadow: 0 2px 6px rgba(0,0,0,0.3); pointer-events: none;
-            transform: translate(-50%, -100%); white-space: nowrap; border: 1px solid #fff;
+        /* 公車站牌浮動提示 */
+        .bus-stop-tag {
+            position: absolute;
+            background: rgba(15, 118, 110, 0.92);
+            color: #ffffff;
+            border: 1.5px solid rgba(255, 255, 255, 0.85);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 10.5px;
+            font-weight: bold;
+            pointer-events: none;
+            transform: translate(-50%, -100%);
+            white-space: nowrap;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         }
 
-        /* UI 控制面板 */
+        /* 角色頭頂身分標籤 */
+        #player-badge, #lumberjack-badge, #gardener-badge {
+            position: absolute; color: white; padding: 3px 8px; border-radius: 12px;
+            font-size: 11px; font-weight: bold; box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+            pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
+        }
+        #player-badge { background: #f97316; border: 2px solid #fff; }
+        #lumberjack-badge { background: #dc2626; font-size: 10px; border: 1px solid #fff; }
+        #gardener-badge { background: #16a34a; font-size: 10px; border: 1px solid #fff; }
+
+        /* 左上角 UI 面板 */
         #ui-layer {
-            position: absolute; top: 20px; left: 20px; color: white; pointer-events: none;
+            position: absolute; top: 20px; left: 20px; color: white; pointer-events: none; z-index: 10;
         }
         .badge {
-            background: rgba(0,0,0,0.65); padding: 8px 14px; border-radius: 20px;
-            font-size: 14px; border: 1px solid rgba(255,255,255,0.2); margin-bottom: 8px; display: inline-block;
-        }
-        #controls-hint {
-            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
-            background: rgba(0,0,0,0.8); color: #fff; padding: 10px 20px; border-radius: 10px;
-            font-size: 13px; text-align: center; pointer-events: auto; cursor: pointer;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(8px);
+            padding: 8px 15px; border-radius: 20px; font-size: 14px;
+            border: 1px solid rgba(255,255,255,0.22); margin-bottom: 8px; display: inline-block;
         }
 
-        /* 點擊看板後跳出的詳細資訊彈跳視窗 */
+        /* 腳踏車互動提示按鈕 */
+        #bike-prompt {
+            display: none;
+            position: fixed; top: 24px; right: 24px;
+            background: rgba(16, 185, 129, 0.92); color: #ffffff;
+            padding: 10px 18px; border-radius: 14px; font-size: 14px; font-weight: bold;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.45);
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            cursor: pointer; z-index: 25; transition: transform 0.15s ease, background 0.15s ease;
+        }
+        #bike-prompt:hover { transform: scale(1.04); background: #059669; }
+
+        /* 底部操作提示 */
+        #controls-hint {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(8px); color: #fff;
+            padding: 10px 22px; border-radius: 12px; font-size: 13px; text-align: center;
+            pointer-events: auto; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.15); z-index: 10;
+        }
+
+        /* 彈跳視窗遮罩與卡片 */
+        #modal-backdrop {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px);
+            z-index: 90;
+        }
         #info-modal {
             display: none;
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            background: white; color: #1e293b; padding: 25px 30px; border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.4); width: 360px; z-index: 100;
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #ffffff; color: #1e293b; padding: 26px 30px; border-radius: 18px;
+            box-shadow: 0 20px 45px rgba(0,0,0,0.5); width: 390px; max-width: 88vw; z-index: 100;
             border-top: 6px solid #2563eb; text-align: left;
+            animation: popIn 0.2s ease-out;
         }
-        #info-modal h2 { margin-top: 0; color: #1e3a8a; font-size: 18px; }
-        #info-modal p { font-size: 14px; color: #475569; line-height: 1.6; }
-        .modal-buttons { margin-top: 15px; display: flex; justify-content: space-between; align-items: center; }
+        @keyframes popIn {
+            from { opacity: 0; transform: translate(-50%, -46%) scale(0.95); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+        .modal-tag {
+            display: inline-block; background: #dbeafe; color: #1d4ed8;
+            font-size: 11px; font-weight: bold; padding: 3px 10px; border-radius: 12px; margin-bottom: 8px;
+        }
+        #info-modal h2 { margin: 0 0 10px 0; color: #0f172a; font-size: 20px; }
+        #info-modal p { font-size: 14px; color: #475569; line-height: 1.65; margin: 0 0 12px 0; }
+        .modal-info-box {
+            background: #f8fafc; border-left: 3px solid #3b82f6; padding: 10px 12px;
+            border-radius: 6px; font-size: 12.5px; color: #334155; margin-bottom: 18px;
+        }
+        .modal-buttons { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
         #info-modal a.map-btn {
-            background: #0284c7; color: white; padding: 8px 14px; text-decoration: none;
-            border-radius: 6px; font-size: 13px; font-weight: bold; display: inline-block;
+            background: #0284c7; color: white; padding: 9px 16px; text-decoration: none;
+            border-radius: 8px; font-size: 13px; font-weight: bold; display: inline-block;
+            transition: background 0.15s;
         }
         #info-modal a.map-btn:hover { background: #0369a1; }
         #info-modal button.close-btn {
-            background: #cbd5e1; color: #334155; border: none; padding: 8px 14px;
-            border-radius: 6px; font-weight: bold; cursor: pointer;
+            background: #e2e8f0; color: #334155; border: none; padding: 9px 16px;
+            border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px;
         }
-        #info-modal button.close-btn:hover { background: #94a3b8; }
+        #info-modal button.close-btn:hover { background: #cbd5e1; }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -93,301 +142,1481 @@
 
     <div id="canvas-container"></div>
 
-    <!-- 頭頂身分標籤 -->
     <div id="player-badge">我 市民</div>
     <div id="lumberjack-badge">🪓 伐木工</div>
     <div id="gardener-badge">🌱 園丁(種樹)</div>
 
     <div id="ui-layer">
-        <div class="badge">🏙️ 新竹微縮城市進度: <span id="progress">0</span>/12 區塊完成</div><br>
-        <div class="badge">💡 模式: <span id="mode-text">白天都市</span> | 視角: <span id="cam-mode">跟隨主角模式</span> (按 V 鍵切換全景)</div>
+        <div class="badge">🏙️ 新竹 3D 城市探索進度: <span id="progress">0</span>/12 區塊 | 交通: <span id="transport-text">步行</span></div><br>
+        <div class="badge">💡 模式: <span id="mode-text">白天都市</span> | 視角: <span id="cam-mode">跟隨主角模式</span> (按 V 鍵切換)</div>
     </div>
 
-    <!-- 浮動標籤容器 -->
+    <button id="bike-prompt" onclick="toggleBike()">🚲 按 E 騎上腳踏車</button>
+
     <div id="labels-container"></div>
 
-    <!-- 點擊看板彈跳視窗 -->
+    <!-- 點擊地名跳出的詳細介紹視窗 -->
+    <div id="modal-backdrop" onclick="closeModal()"></div>
     <div id="info-modal">
+        <span id="modal-tag" class="modal-tag">景點分類</span>
         <h2 id="modal-title">標題</h2>
         <p id="modal-desc">內容說明...</p>
+        <div id="modal-highlight" class="modal-info-box">特色亮點：...</div>
         <div class="modal-buttons">
             <a id="modal-map-link" href="#" target="_blank" class="map-btn">📍 查看 Google Map 實景</a>
-            <button class="close-btn" onclick="closeModal()">關閉視窗</button>
+            <button class="close-btn" onclick="closeModal()">關閉視窗 (ESC)</button>
         </div>
     </div>
 
-    <div id="controls-hint">
-        🎮 操作：<b>W A S D</b> 移動 | 按 <b>V</b> 切換「跟隨主角 / 360度全景」 | 按 <b>C</b> 切換日夜點燈
+    <div id="controls-hint" onclick="toggleViewMode()">
+        🎮 操作：<b>WASD</b> 移動 | <b>E</b> 上/下車(腳踏車) | <b>V</b> 切換視角 | <b>C</b> 切換日夜 | <b>點擊地名/建築</b> 看介紹
     </div>
 
     <script>
-        // --- 1. 場景初始化 ---
+        // --- 1. 程序化生成高寫實柏油、草地與建築外牆紋理 ---
+        function createAsphaltTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, 0, 256, 256);
+
+            for (let i = 0; i < 5200; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                const v = 20 + Math.floor(Math.random() * 28);
+                ctx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
+                ctx.fillRect(x, y, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(24, 2);
+            return tex;
+        }
+
+        function createGrassTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#4d7c0f';
+            ctx.fillRect(0, 0, 256, 256);
+
+            for (let i = 0; i < 3600; i++) {
+                const x = Math.random() * 256;
+                const y = Math.random() * 256;
+                const g = 102 + Math.floor(Math.random() * 48);
+                const r = 58 + Math.floor(Math.random() * 28);
+                ctx.fillStyle = `rgb(${r},${g},15)`;
+                ctx.fillRect(x, y, 2, 3);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(28, 28);
+            return tex;
+        }
+
+        // --- 2. 場景與超寫實渲染器初始化 ---
         const container = document.getElementById('canvas-container');
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87ceeb);
-        scene.fog = new THREE.FogExp2(0x87ceeb, 0.005);
+        scene.background = new THREE.Color(0x8ecae6);
+        scene.fog = new THREE.FogExp2(0x8ecae6, 0.003);
 
         const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(0, 40, 50);
+        camera.position.set(0, 14, 12);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
         container.appendChild(renderer.domElement);
 
-        // 全景控制器
+        const pmremGenerator = new THREE.PMREMGenerator(renderer);
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x93c5fd);
+        const envLightTop = new THREE.DirectionalLight(0xffffff, 2.4);
+        envLightTop.position.set(12, 24, 12);
+        envScene.add(envLightTop);
+        const envGround = new THREE.Mesh(
+            new THREE.PlaneGeometry(60, 60),
+            new THREE.MeshBasicMaterial({ color: 0x334155 })
+        );
+        envGround.rotation.x = -Math.PI / 2;
+        envGround.position.y = -10;
+        envScene.add(envGround);
+        scene.environment = pmremGenerator.fromScene(envScene).texture;
+
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
-        controls.dampingFactor = 0.05;
-        controls.enabled = false; // 預設為跟隨主角模式
+        controls.dampingFactor = 0.06;
+        controls.maxPolarAngle = Math.PI / 2 - 0.03;
+        controls.enabled = false;
 
-        // --- 2. 光影設定 ---
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
-        scene.add(ambientLight);
+        // --- 3. 寫實光影設定 ---
+        const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x365314, 0.72);
+        scene.add(hemiLight);
 
-        const dirLight = new THREE.DirectionalLight(0xfff8e7, 1.0);
-        dirLight.position.set(50, 70, 50);
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
+        dirLight.position.set(55, 85, 45);
         dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 10;
+        dirLight.shadow.camera.far = 200;
+        const d = 68;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
         scene.add(dirLight);
 
-        // --- 3. 陸地與道路 ---
-        const groundGeo = new THREE.BoxGeometry(120, 1.5, 120);
-        const groundMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.8, flatShading: true });
-        const cityGround = new THREE.Mesh(groundGeo, groundMat);
-        cityGround.position.y = -0.75;
+        // --- 4. 棋盤式都市道路網、路緣石、交通號誌與自然地形 ---
+        const grassTex = createGrassTexture();
+        const cityGround = new THREE.Mesh(
+            new THREE.BoxGeometry(124, 1.2, 124),
+            new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9, metalness: 0.02 })
+        );
+        cityGround.position.y = -0.6;
         cityGround.receiveShadow = true;
         scene.add(cityGround);
 
-        const roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
-        const road1 = new THREE.Mesh(new THREE.BoxGeometry(120, 1.52, 6), roadMat);
-        road1.position.y = -0.74;
-        scene.add(road1);
-        const road2 = new THREE.Mesh(new THREE.BoxGeometry(6, 1.52, 120), roadMat);
-        road2.position.y = -0.74;
-        scene.add(road2);
+        const soilBase = new THREE.Mesh(
+            new THREE.BoxGeometry(126, 4.5, 126),
+            new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.95 })
+        );
+        soilBase.position.y = -3.45;
+        scene.add(soilBase);
 
-        // --- 4. 12大新竹站點資料 ---
+        const roadCoords = [-26, 0, 26];
+        const roadWidth = 6.0;
+        const asphaltTexH = createAsphaltTexture();
+        const asphaltTexV = createAsphaltTexture();
+        asphaltTexV.rotation = Math.PI / 2;
+
+        const roadMatH = new THREE.MeshStandardMaterial({ map: asphaltTexH, roughness: 0.85, metalness: 0.1 });
+        const roadMatV = new THREE.MeshStandardMaterial({ map: asphaltTexV, roughness: 0.85, metalness: 0.1 });
+        const curbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.78 });
+        const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+
+        roadCoords.forEach(coord => {
+            const roadH = new THREE.Mesh(new THREE.BoxGeometry(116, 0.08, roadWidth), roadMatH);
+            roadH.position.set(0, 0.04, coord);
+            roadH.receiveShadow = true;
+            scene.add(roadH);
+
+            const curbH1 = new THREE.Mesh(new THREE.BoxGeometry(116, 0.14, 0.22), curbMat);
+            curbH1.position.set(0, 0.07, coord + roadWidth / 2);
+            curbH1.receiveShadow = true;
+            const curbH2 = curbH1.clone();
+            curbH2.position.z = coord - roadWidth / 2;
+            scene.add(curbH1, curbH2);
+
+            const roadV = new THREE.Mesh(new THREE.BoxGeometry(roadWidth, 0.08, 116), roadMatV);
+            roadV.position.set(coord, 0.04, 0);
+            roadV.receiveShadow = true;
+            scene.add(roadV);
+
+            const curbV1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 116), curbMat);
+            curbV1.position.set(coord + roadWidth / 2, 0.07, 0);
+            curbV1.receiveShadow = true;
+            const curbV2 = curbV1.clone();
+            curbV2.position.x = coord - roadWidth / 2;
+            scene.add(curbV1, curbV2);
+
+            for (let i = -54; i <= 54; i += 5) {
+                const isIntersection = roadCoords.some(rc => Math.abs(i - rc) < 3.6);
+                if (!isIntersection) {
+                    const sH = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.09, 0.22), stripeMat);
+                    sH.position.set(i, 0.05, coord);
+                    scene.add(sH);
+
+                    const sV = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 2.2), stripeMat);
+                    sV.position.set(coord, 0.05, i);
+                    scene.add(sV);
+                }
+            }
+        });
+
+        roadCoords.forEach(rx => {
+            roadCoords.forEach(rz => {
+                for (let offset = -1.8; offset <= 1.8; offset += 0.9) {
+                    const cw1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.09, 1.1), stripeMat);
+                    cw1.position.set(rx + offset, 0.05, rz + 3.6);
+                    const cw2 = cw1.clone();
+                    cw2.position.set(rx + offset, 0.05, rz - 3.6);
+                    scene.add(cw1, cw2);
+                }
+
+                const pole = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.05, 0.06, 2.5, 8),
+                    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.75, roughness: 0.3 })
+                );
+                pole.position.set(rx + 3.5, 1.25, rz + 3.5);
+                pole.castShadow = true;
+                const signalBox = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.22, 0.56, 0.22),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                signalBox.position.set(rx + 3.5, 2.45, rz + 3.5);
+                const greenLight = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.06, 8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0x22c55e })
+                );
+                greenLight.position.set(rx + 3.5, 2.32, rz + 3.62);
+                scene.add(pole, signalBox, greenLight);
+            });
+        });
+
+        const waterMat = new THREE.MeshStandardMaterial({
+            color: 0x0284c7, roughness: 0.1, metalness: 0.72, transparent: true, opacity: 0.9
+        });
+        const sandBeach = new THREE.Mesh(
+            new THREE.BoxGeometry(4, 0.15, 122),
+            new THREE.MeshStandardMaterial({ color: 0xe7d5a8, roughness: 0.92 })
+        );
+        sandBeach.position.set(50, 0.05, 0);
+        sandBeach.receiveShadow = true;
+        scene.add(sandBeach);
+
+        const coastWater = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 122), waterMat);
+        coastWater.position.set(57, 0.06, 0);
+        coastWater.receiveShadow = true;
+        scene.add(coastWater);
+
+        function createMountain(x, z, radius, height) {
+            const mGroup = new THREE.Group();
+            const mMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.88 });
+            const peakMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.85 });
+
+            const mainHill = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 10), mMat);
+            mainHill.position.y = height / 2;
+            mainHill.castShadow = true;
+            mainHill.receiveShadow = true;
+            mGroup.add(mainHill);
+
+            const subHill = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.65, height * 0.75, 9), peakMat);
+            subHill.position.set(radius * 0.45, (height * 0.75) / 2, radius * 0.3);
+            subHill.castShadow = true;
+            subHill.receiveShadow = true;
+            mGroup.add(subHill);
+
+            mGroup.position.set(x, 0, z);
+            scene.add(mGroup);
+        }
+        createMountain(-52, -52, 8.5, 11);
+        createMountain(46, -52, 7.5, 9.5);
+        createMountain(-52, 52, 8.0, 10);
+
+        const clouds = [];
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+        for (let i = 0; i < 8; i++) {
+            const cGroup = new THREE.Group();
+            for (let j = 0; j < 3; j++) {
+                const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + Math.random(), 1), cloudMat);
+                puff.position.set(j * 1.4, Math.random() * 0.5, (Math.random() - 0.5) * 1.2);
+                cGroup.add(puff);
+            }
+            cGroup.position.set((Math.random() - 0.5) * 110, 25 + Math.random() * 8, (Math.random() - 0.5) * 110);
+            scene.add(cGroup);
+            clouds.push({ group: cGroup, speed: 0.5 + Math.random() * 0.6 });
+        }
+
+        // --- 5. 12大新竹站點資料 ---
         const stations = [
-            { name: "01 新竹市政府", sub: "古蹟行政中樞", pos: { x: 0, z: -35 }, desc: "新竹市最具代表性的日治時期巴洛克式古蹟建築，也是新竹市的行政與文化核心。", query: "新竹市政府" },
-            { name: "02 新竹科學園區", sub: "高科技重鎮與AI", pos: { x: 35, z: -30 }, desc: "台灣半導體與高科技產業的發源地，結合智慧化微縮聯網與大數據分析。", query: "新竹科學園區" },
-            { name: "03 十七公里海岸線", sub: "觀海步道與自行車道", pos: { x: 45, z: 0 }, desc: "新竹美麗的濱海休閒廊帶，沿途有紅樹林生態與絕美夕陽景致。", query: "新竹十七公里海岸線" },
-            { name: "04 清華與陽明交大", sub: "學術重鎮與人才庫", pos: { x: 35, z: 30 }, desc: "新竹頂尖學府匯集地，提供資訊管理與前瞻科技研討的搖籃。", query: "國立清華大學" },
-            { name: "05 城隍廟美食街", sub: "在地小吃與肉圓貢丸", pos: { x: 0, z: 40 }, desc: "遠近馳名的新竹美食聚集地，以貢丸、米粉與肉圓聞名全台。", query: "新竹都城隍廟" },
-            { name: "06 新竹公園綠地", sub: "休閒勝地與藝文", pos: { x: -35, z: 30 }, desc: "新竹市歷史最悠久的公園，每逢假日市民野餐與漫步的首選。", query: "新竹公園" },
-            { name: "07 麗池公園水景", sub: "日式庭園與九曲橋", pos: { x: -45, z: 0 }, desc: "充滿濃厚日式風情的湖畔景致，結合古色古香的涼亭與水鏡倒影。", query: "新竹麗池公園" },
-            { name: "08 東門城迎曦門", sub: "歷史古蹟與護城河", pos: { x: -35, z: -30 }, desc: "新竹古城僅存的城門，結合現代市民廣場與地下藝文空間。", query: "新竹東門城迎曦門" },
-            { name: "11 青草湖生態區", sub: "水庫風景與微森林", pos: { x: 18, z: -15 }, desc: "新竹著名的風景名勝，四周環繞綠意盎然的樹林與環湖步道。", query: "新竹青草湖" },
-            { name: "13 十八尖山步道", sub: "都市綠肺與芬多精", pos: { x: 18, z: 15 }, desc: "新竹市民休閒健行的最佳去處，四季花木扶疏。", query: "新竹十八尖山" },
-            { name: "16 新竹巨城購物中心", sub: "商業休閒與潮流", pos: { x: -18, z: -15 }, desc: "竹苗地區規模最大的休閒購物與生活娛樂中心。", query: "Big City遠東巨城購物中心" },
-            { name: "17 新竹動物園", sub: "全台最老同樂天堂", pos: { x: -18, z: 15 }, desc: "強調無籠設計的友善動物園，充滿在地人的童年回憶。", query: "新竹市立動物園" }
+            { id: "gov", tag: "古蹟行政中樞", name: "01 新竹市政府", sub: "巴洛克紅磚古蹟", pos: { x: -13, z: -39 }, desc: "新竹市最具代表性的日治時期巴洛克式紅磚古蹟建築，對稱的立面、白色水平飾帶與中央鐘樓展現百年風華，也是新竹市的行政與文化核心。", highlight: "特色亮點：國定古蹟紅磚建築、中央鐘樓尖塔、夜間光雕照明。", query: "新竹市政府" },
+            { id: "hsinchu_park", tag: "科技產業核心", name: "02 新竹科學園區", sub: "台灣矽谷與AI重鎮", pos: { x: 39, z: -39 }, desc: "台灣半導體與高科技產業的發源地，聚集全球頂尖晶圓代工無塵室廠房與 IC 設計研發大樓，結合智慧化微縮聯網與大數據分析。", highlight: "特色亮點：高科技晶圓廠房、雙子星玻璃帷幕研發大樓、台灣科技心臟。", query: "新竹科學園區" },
+            { id: "coast", tag: "濱海休閒廊帶", name: "03 十七公里海岸線", sub: "南寮鐘樓與魚鱗天梯", pos: { x: 42, z: -13 }, desc: "新竹西側最美麗的濱海休閒廊帶，串聯南寮地中海藍白鐘樓、魚鱗天梯防波堤與香山濕地，擁有絕美夕陽與豐富生態。", highlight: "特色亮點：南寮地中海藍白鐘樓、魚鱗天梯、17公里海風自行車道。", query: "新竹十七公里海岸線" },
+            { id: "univ", tag: "頂尖學術殿堂", name: "04 清華與陽明交大", sub: "前瞻科研與人才搖籃", pos: { x: 39, z: 39 }, desc: "新竹兩大頂尖研究型大學匯集地，培育無數資訊管理、電機與 AI 領域人才，紅磚學術館舍與校門牌坊充滿濃厚書卷氣息。", highlight: "特色亮點：紅磚學術行政大樓、標誌性大學校門、成功湖與竹湖。", query: "國立清華大學" },
+            { id: "temple", tag: "百年美食聚落", name: "05 城隍廟美食街", sub: "閩南古剎與在地小吃", pos: { x: -13, z: 39 }, desc: "擁有兩百多年歷史的新竹都城隍廟，飛簷燕尾屋頂莊嚴宏偉，廟埕周邊聚集了傳承數代的道地小吃，以貢丸、炒米粉與肉圓聞名全台。", highlight: "特色亮點：重簷歇山式飛簷廟宇、廟前大香爐、新竹貢丸與肉圓小吃攤。", query: "新竹都城隍廟" },
+            { id: "park", tag: "都市藝文綠地", name: "06 新竹公園綠地", sub: "百年公園與玻璃工藝", pos: { x: -39, z: 39 }, desc: "新竹市歷史最悠久的綜合性公園，結合和洋折衷木構紅瓦的玻璃工藝博物館與櫻花林，是市民假日賞花與野餐的首選。", highlight: "特色亮點：新竹玻璃工藝博物館、和洋折衷紅瓦建築、春季櫻花林。", query: "新竹公園" },
+            { id: "pond", tag: "日式庭園水景", name: "07 麗池公園水景", sub: "九曲橋與湖畔涼亭", pos: { x: -39, z: 13 }, desc: "位於新竹公園內的日式庭園水景區，湖面上橫跨紅色的九曲折橋與水上六角涼亭，與湖畔日式建築相映成趣。", highlight: "特色亮點：紅色九曲橋、水上六角涼亭、湖光倒影夜景。", query: "新竹麗池公園" },
+            { id: "gate", tag: "古城歷史地標", name: "08 東門城迎曦門", sub: "竹塹城門與護城河", pos: { x: -39, z: -39 }, desc: "建於清代道光年間的竹塹城唯一留存城門，厚實的花崗岩城牆基座與半圓拱門上方矗立著雙層歇山頂城樓，見證新竹歷史變遷。", highlight: "特色亮點：國定古蹟迎曦門、花崗岩圓拱城門、雙層歇山頂城樓。", query: "新竹東門城迎曦門" },
+            { id: "lake", tag: "水庫湖光山色", name: "11 青草湖生態區", sub: "湖心小島與白色映月橋", pos: { x: 13, z: -13 }, desc: "新竹著名的風景名勝，湖中央坐落著綠意盎然的于飛島，並以優美的白色拱形映月橋連接湖岸，適合悠閒環湖漫步。", highlight: "特色亮點：白色拱形映月橋、湖心于飛島、環湖生態步道。", query: "新竹青草湖" },
+            { id: "mountain", tag: "城市森林綠肺", name: "13 十八尖山步道", sub: "登山牌樓與山腰涼亭", pos: { x: 13, z: 13 }, desc: "新竹市區最受歡迎的郊山健行步道，沿途林蔭蔽日、花木扶疏，設有登山口牌樓、石階步道與觀景涼亭，是市民晨運首選。", highlight: "特色亮點：登山入口牌樓、山腰觀景涼亭、都市綠肺芬多精。", query: "新竹十八尖山" },
+            { id: "mall", tag: "現代商業中心", name: "16 新竹巨城購物中心", sub: "Big City 與紅色雙拱門", pos: { x: -13, z: -13 }, desc: "竹苗地區規模最大的複合式購物與休閒娛樂中心，擁有標誌性的大型圓弧玻璃帷幕主體、圓頂天幕以及廣場前的紅色雙拱門地標。", highlight: "特色亮點：大型圓弧帷幕購物中心、圓頂天幕、紅色雙拱門雕塑。", query: "Big City遠東巨城購物中心" },
+            { id: "zoo", tag: "親子同樂天堂", name: "17 新竹市立動物園", sub: "大象門牌樓與無籠棲地", pos: { x: -13, z: 13 }, desc: "創立於 1936 年的全台現存最老動物園，入口保留經典的復古「大象門」雕塑牌樓，園區內打造友善動物棲地，充滿童年回憶。", highlight: "特色亮點：百年歷史大象門牌樓、無籠友善棲地、長頸鹿與河馬區。", query: "新竹市立動物園" }
         ];
 
-        // --- 5. 城市樹木管理系統 ---
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9, flatShading: true });
-        const leafColors = [0x22c55e, 0x16a34a, 0x15803d, 0x4ade80];
+        // --- 6. 多層次立體樹木管理系統 ---
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.92 });
+        const leafColors = [0x15803d, 0x166534, 0x22c55e, 0x3f6212];
         const treeGroups = [];
 
+        function isOnRoad(x, z, margin = 4.2) {
+            return roadCoords.some(rc => Math.abs(x - rc) < margin || Math.abs(z - rc) < margin);
+        }
+
         function createCityTree(x, z, scale = 1.0) {
+            if (isOnRoad(x, z, 3.8)) return;
             const treeGroup = new THREE.Group();
             treeGroup.position.set(x, 0, z);
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18 * scale, 0.3 * scale, 1.8 * scale, 6), trunkMat);
-            trunk.position.y = 0.9 * scale;
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.28 * scale, 1.6 * scale, 8), trunkMat);
+            trunk.position.y = 0.8 * scale;
             trunk.castShadow = true;
             treeGroup.add(trunk);
 
             const color = leafColors[Math.floor(Math.random() * leafColors.length)];
-            const crownMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.75, flatShading: true });
-            const crown = new THREE.Mesh(new THREE.ConeGeometry(1.2 * scale, 2.2 * scale, 5), crownMat);
-            crown.position.y = 2.2 * scale;
-            crown.castShadow = true;
-            treeGroup.add(crown);
+            const crownMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.78 });
+            
+            const crown1 = new THREE.Mesh(new THREE.ConeGeometry(1.25 * scale, 1.7 * scale, 8), crownMat);
+            crown1.position.y = 1.85 * scale;
+            crown1.castShadow = true;
+            treeGroup.add(crown1);
+
+            const crown2 = new THREE.Mesh(new THREE.ConeGeometry(0.9 * scale, 1.4 * scale, 8), crownMat);
+            crown2.position.y = 2.7 * scale;
+            crown2.castShadow = true;
+            treeGroup.add(crown2);
 
             scene.add(treeGroup);
             treeGroups.push(treeGroup);
         }
 
         for (let i = 0; i < 40; i++) {
-            const tx = (Math.random() - 0.5) * 100;
-            const tz = (Math.random() - 0.5) * 100;
-            if (Math.abs(tx) > 6 || Math.abs(tz) > 6) {
-                createCityTree(tx, tz, 0.8 + Math.random() * 0.5);
+            const tx = (Math.random() - 0.5) * 96;
+            const tz = (Math.random() - 0.5) * 96;
+            const nearStation = stations.some(st => Math.hypot(tx - st.pos.x, tz - st.pos.z) < 5.5);
+            if (!isOnRoad(tx, tz, 4.5) && !nearStation && tx < 46) {
+                createCityTree(tx, tz, 0.85 + Math.random() * 0.4);
             }
         }
 
-        // --- 6. 路燈與建築物 ---
+        // --- 7. 真實光暈路燈 ---
         const lampMeshes = [];
-        const poleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
-        const bulbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3 });
+        const lampLights = [];
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.28 });
 
-        function createStreetLamp(x, z) {
+        function createStreetLamp(x, z, armDirX, armDirZ) {
             const lampGroup = new THREE.Group();
-            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.2, 6), poleMat);
-            pole.position.y = 1.1;
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 2.6, 10), poleMat);
+            pole.position.y = 1.3;
             pole.castShadow = true;
             lampGroup.add(pole);
 
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(armDirX !== 0 ? 0.45 : 0.06, 0.06, armDirZ !== 0 ? 0.45 : 0.06), poleMat);
+            arm.position.set(armDirX * 0.2, 2.55, armDirZ * 0.2);
+            lampGroup.add(arm);
+
+            const bulbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.2, metalness: 0.2 });
             const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), bulbMat);
-            bulb.position.y = 2.2;
+            bulb.position.set(armDirX * 0.35, 2.48, armDirZ * 0.35);
             lampGroup.add(bulb);
+
+            const pointLight = new THREE.PointLight(0xfde047, 0, 14);
+            pointLight.position.set(bulb.position.x, 2.3, bulb.position.z);
+            lampGroup.add(pointLight);
 
             lampGroup.position.set(x, 0, z);
             scene.add(lampGroup);
             lampMeshes.push(bulb);
+            lampLights.push(pointLight);
         }
 
-        for (let i = -50; i <= 50; i += 12) {
-            if (Math.abs(i) > 4) {
-                createStreetLamp(i, 4.2);
-                createStreetLamp(i, -4.2);
-                createStreetLamp(4.2, i);
-                createStreetLamp(-4.2, i);
-            }
-        }
+        [-39, -13, 13, 39].forEach(posAlong => {
+            roadCoords.forEach(rc => {
+                createStreetLamp(posAlong, rc + 3.4, 0, -1);
+                createStreetLamp(posAlong, rc - 3.4, 0, 1);
+            });
+        });
 
+        // --- 8. 地名看板點擊與 3D 建築點擊雙重互動系統 ---
         const labelsContainer = document.getElementById('labels-container');
+        const clickableBuildings = [];
+
+        function openStationModal(st, idx) {
+            playerPos.x = st.pos.x;
+            playerPos.z = st.pos.z + 4.2;
+            playerChar.group.position.set(playerPos.x, 0, playerPos.z);
+
+            unlockedCount = Math.max(unlockedCount, idx + 1);
+            document.getElementById('progress').innerText = unlockedCount;
+
+            document.getElementById('modal-tag').innerText = st.tag;
+            document.getElementById('modal-title').innerText = st.name + " — " + st.sub;
+            document.getElementById('modal-desc').innerText = st.desc;
+            document.getElementById('modal-highlight').innerText = st.highlight;
+            document.getElementById('modal-map-link').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(st.query)}`;
+            
+            document.getElementById('modal-backdrop').style.display = 'block';
+            document.getElementById('info-modal').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('modal-backdrop').style.display = 'none';
+            document.getElementById('info-modal').style.display = 'none';
+        }
+
         const labelDivs = stations.map((st, idx) => {
             const div = document.createElement('div');
             div.className = 'station-label';
-            div.innerHTML = `${st.name}<br><span class="sub">${st.sub}</span>`;
-            
-            div.onclick = () => {
-                playerPos.x = st.pos.x;
-                playerPos.z = st.pos.z + 3;
-                unlockedCount = Math.max(unlockedCount, idx + 1);
-                document.getElementById('progress').innerText = unlockedCount;
-
-                document.getElementById('modal-title').innerText = st.name + " - " + st.sub;
-                document.getElementById('modal-desc').innerText = st.desc;
-                
-                const encodedQuery = encodeURIComponent(st.query);
-                document.getElementById('modal-map-link').href = `https://www.google.com/maps/search/?api=1&query=${encodedQuery}`;
-                
-                document.getElementById('info-modal').style.display = 'block';
+            div.innerHTML = `${st.name}<span class="sub">${st.sub}</span>`;
+            div.onclick = (e) => {
+                e.stopPropagation();
+                openStationModal(st, idx);
             };
-
             labelsContainer.appendChild(div);
             return div;
         });
 
-        function closeModal() {
-            document.getElementById('info-modal').style.display = 'none';
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        let pointerDownPos = { x: 0, y: 0 };
+
+        renderer.domElement.addEventListener('pointerdown', (event) => {
+            pointerDownPos = { x: event.clientX, y: event.clientY };
+        });
+
+        renderer.domElement.addEventListener('pointerup', (event) => {
+            if (Math.hypot(event.clientX - pointerDownPos.x, event.clientY - pointerDownPos.y) > 5) return;
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(clickableBuildings, true);
+            if (intersects.length > 0) {
+                let obj = intersects[0].object;
+                while (obj && obj.userData.stationIdx === undefined) {
+                    obj = obj.parent;
+                }
+                if (obj && obj.userData.stationIdx !== undefined) {
+                    const idx = obj.userData.stationIdx;
+                    openStationModal(stations[idx], idx);
+                }
+            }
+        });
+
+        const windowMeshes = [];
+        function addWindows(parent, width, height, depth, rows, cols, yOffset = 0) {
+            const winMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.9 });
+            windowMeshes.push(winMat);
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const wy = yOffset + (r + 0.6) * (height / (rows + 0.3));
+                    const wx = (c - (cols - 1) / 2) * (width / cols);
+                    const winFront = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, depth + 0.06), winMat);
+                    winFront.position.set(wx, wy, 0);
+                    parent.add(winFront);
+                }
+            }
         }
 
-        const buildingMeshes = [];
+        // --- 9. 擬真 12 大新竹地標 3D 專屬建築模型 ---
         stations.forEach((st, idx) => {
             const bGroup = new THREE.Group();
             bGroup.position.set(st.pos.x, 0, st.pos.z);
-            
-            const houseMat = new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x3b82f6 : 0x0ea5e9, roughness: 0.7, flatShading: true });
-            const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 2.6), houseMat);
-            base.position.y = 0.9;
-            base.castShadow = true;
-            bGroup.add(base);
+            bGroup.userData.stationIdx = idx;
 
-            const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8, flatShading: true });
-            const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.3, 4), roofMat);
-            roof.position.y = 2.35;
-            roof.rotation.y = Math.PI / 4;
-            bGroup.add(roof);
+            const sidewalk = new THREE.Mesh(
+                new THREE.BoxGeometry(7.2, 0.2, 7.2),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
+            );
+            sidewalk.position.y = 0.1;
+            sidewalk.receiveShadow = true;
+            bGroup.add(sidewalk);
+
+            if (st.id === "gov") {
+                const brickMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.72 });
+                const whiteBandMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+                const roofSlateMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.25 });
+
+                const mainWing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.1, 2.2), brickMat);
+                mainWing.position.set(0, 1.25, 0);
+                mainWing.castShadow = true;
+                bGroup.add(mainWing);
+
+                [0.8, 1.5, 2.25].forEach(by => {
+                    const band = new THREE.Mesh(new THREE.BoxGeometry(5.28, 0.12, 2.28), whiteBandMat);
+                    band.position.set(0, by, 0);
+                    bGroup.add(band);
+                });
+
+                const wingRoof = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.55, 2.4), roofSlateMat);
+                wingRoof.position.set(0, 2.55, 0);
+                bGroup.add(wingRoof);
+
+                const centerTower = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.2, 2.5), brickMat);
+                centerTower.position.set(0, 1.8, 0.1);
+                centerTower.castShadow = true;
+                bGroup.add(centerTower);
+
+                const clockFace = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.32, 0.32, 0.1, 16),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                clockFace.rotation.x = Math.PI / 2;
+                clockFace.position.set(0, 2.85, 1.36);
+                bGroup.add(clockFace);
+
+                const dome = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), roofSlateMat);
+                dome.position.set(0, 3.4, 0.1);
+                bGroup.add(dome);
+
+                const spire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.8, 8), whiteBandMat);
+                spire.position.set(0, 4.35, 0.1);
+                bGroup.add(spire);
+
+                addWindows(bGroup, 4.5, 1.7, 2.25, 2, 6, 0.35);
+
+            } else if (st.id === "hsinchu_park") {
+                const fabMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.35 });
+                const glassMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.08, metalness: 0.85 });
+                const pipeMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.18 });
+
+                const fab = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.2), fabMat);
+                fab.position.set(-1.1, 1.3, 0);
+                fab.castShadow = true;
+                bGroup.add(fab);
+
+                const stripe = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.46, 0.35, 3.26),
+                    new THREE.MeshStandardMaterial({ color: 0x1d4ed8 })
+                );
+                stripe.position.set(-1.1, 2.0, 0);
+                bGroup.add(stripe);
+
+                [-1.8, -1.1, -0.4].forEach(px => {
+                    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.3, 12), pipeMat);
+                    stack.position.set(px, 2.95, -0.6);
+                    stack.castShadow = true;
+                    bGroup.add(stack);
+                });
+
+                const office = new THREE.Mesh(new THREE.BoxGeometry(1.9, 4.3, 2.2), glassMat);
+                office.position.set(1.7, 2.35, 0.2);
+                office.castShadow = true;
+                bGroup.add(office);
+                addWindows(office, 1.4, 3.8, 2.22, 5, 2, -2.0);
+
+            } else if (st.id === "coast") {
+                const whiteWall = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+                const blueDome = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35, metalness: 0.15 });
+
+                const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 2.4), whiteWall);
+                base.position.set(-1.2, 0.6, 0);
+                base.castShadow = true;
+                bGroup.add(base);
+
+                [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([px, pz]) => {
+                    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.2, 0.35), whiteWall);
+                    pillar.position.set(-1.2 + px, 2.1, pz);
+                    pillar.castShadow = true;
+                    bGroup.add(pillar);
+                });
+
+                const bell = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.3, 0.45, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
+                );
+                bell.position.set(-1.2, 2.5, 0);
+                bGroup.add(bell);
+
+                const roofDome = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), blueDome);
+                roofDome.position.set(-1.2, 3.2, 0);
+                bGroup.add(roofDome);
+
+                for (let step = 0; step < 4; step++) {
+                    const scaleBlock = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35 + step * 0.3, 1.2), whiteWall);
+                    scaleBlock.position.set(1.5, 0.35 + step * 0.15, -1.5 + step * 0.9);
+                    scaleBlock.castShadow = true;
+                    bGroup.add(scaleBlock);
+                }
+
+            } else if (st.id === "univ") {
+                const redBrick = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.75 });
+                const stoneMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.6 });
+
+                const hall = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.6, 2.4), redBrick);
+                hall.position.set(0, 1.5, -0.8);
+                hall.castShadow = true;
+                bGroup.add(hall);
+                addWindows(hall, 3.8, 2.0, 2.42, 3, 5, -1.1);
+
+                const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.25, 2.6), stoneMat);
+                roofTrim.position.set(0, 2.9, -0.8);
+                bGroup.add(roofTrim);
+
+                const leftGate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.6, 0.45), stoneMat);
+                leftGate.position.set(-1.3, 1.0, 2.1);
+                const rightGate = leftGate.clone();
+                rightGate.position.set(1.3, 1.0, 2.1);
+                const topBeam = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 0.55), stoneMat);
+                topBeam.position.set(0, 1.85, 2.1);
+                bGroup.add(leftGate, rightGate, topBeam);
+
+            } else if (st.id === "temple") {
+                const templeRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55 });
+                const goldRoof = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.3 });
+                const darkRoof = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.65 });
+
+                const hall = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, 2.6), templeRed);
+                hall.position.set(0, 1.1, -0.6);
+                hall.castShadow = true;
+                bGroup.add(hall);
+
+                const roof1 = new THREE.Mesh(new THREE.ConeGeometry(3.1, 0.9, 4), darkRoof);
+                roof1.position.set(0, 2.4, -0.6);
+                roof1.rotation.y = Math.PI / 4;
+                bGroup.add(roof1);
+
+                const roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.85, 4), goldRoof);
+                roof2.position.set(0, 3.05, -0.6);
+                roof2.rotation.y = Math.PI / 4;
+                bGroup.add(roof2);
+
+                const censer = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.35, 0.28, 0.65, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 })
+                );
+                censer.position.set(0, 0.52, 1.5);
+                bGroup.add(censer);
+
+                const stall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 1.0), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                stall.position.set(-1.8, 0.6, 1.8);
+                const awning = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 1.2), templeRed);
+                awning.position.set(-1.8, 1.35, 1.8);
+                bGroup.add(stall, awning);
+
+            } else if (st.id === "park") {
+                const woodWall = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
+                const tileRoof = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.6 });
+
+                const mainHall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.7, 2.4), woodWall);
+                mainHall.position.set(0, 1.05, 0);
+                mainHall.castShadow = true;
+                bGroup.add(mainHall);
+
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.2, 4), tileRoof);
+                roof.position.set(0, 2.5, 0);
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                bGroup.add(roof);
+
+                const porch = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, 1.0), woodWall);
+                porch.position.set(0, 0.85, 1.4);
+                const porchRoof = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.6, 4), tileRoof);
+                porchRoof.position.set(0, 1.8, 1.4);
+                porchRoof.rotation.y = Math.PI / 4;
+                bGroup.add(porch, porchRoof);
+
+            } else if (st.id === "pond") {
+                const pondWater = new THREE.Mesh(
+                    new THREE.CylinderGeometry(3.1, 3.1, 0.18, 24),
+                    waterMat
+                );
+                pondWater.position.y = 0.22;
+                bGroup.add(pondWater);
+
+                const bridgeMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 });
+                const seg1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.15, 0.45), bridgeMat);
+                seg1.position.set(-1.4, 0.4, 0.6);
+                seg1.rotation.y = 0.4;
+                const seg2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.15, 0.45), bridgeMat);
+                seg2.position.set(0, 0.4, -0.2);
+                seg2.rotation.y = -0.5;
+                const seg3 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.15, 0.45), bridgeMat);
+                seg3.position.set(1.4, 0.4, 0.5);
+                seg3.rotation.y = 0.4;
+                bGroup.add(seg1, seg2, seg3);
+
+                const pavilionBase = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0x78716c }));
+                pavilionBase.position.set(0, 0.35, -1.2);
+                const pavilionRoof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.95, 6), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                pavilionRoof.position.set(0, 1.85, -1.2);
+                pavilionRoof.castShadow = true;
+                bGroup.add(pavilionBase, pavilionRoof);
+
+                for (let a = 0; a < 6; a++) {
+                    const ang = (a / 6) * Math.PI * 2;
+                    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 6), bridgeMat);
+                    col.position.set(Math.cos(ang) * 0.8, 0.95, -1.2 + Math.sin(ang) * 0.8);
+                    bGroup.add(col);
+                }
+
+            } else if (st.id === "gate") {
+                const stoneWallMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.9 });
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.8, 2.4), stoneWallMat);
+                wall.position.y = 1.1;
+                wall.castShadow = true;
+                bGroup.add(wall);
+
+                for (let bx = -1.9; bx <= 1.9; bx += 0.76) {
+                    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.25), stoneWallMat);
+                    merlon.position.set(bx, 2.15, 1.08);
+                    bGroup.add(merlon);
+                }
+
+                const arch = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.65, 0.65, 2.46, 16),
+                    new THREE.MeshBasicMaterial({ color: 0x0f172a })
+                );
+                arch.rotation.x = Math.PI / 2;
+                arch.position.y = 0.85;
+                bGroup.add(arch);
+
+                const pavilion = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.0, 1.1, 1.7),
+                    new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+                );
+                pavilion.position.y = 2.55;
+                pavilion.castShadow = true;
+                bGroup.add(pavilion);
+
+                const roof1 = new THREE.Mesh(new THREE.ConeGeometry(2.6, 0.8, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                roof1.position.y = 3.4;
+                roof1.rotation.y = Math.PI / 4;
+                const roof2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.75, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                roof2.position.y = 3.9;
+                roof2.rotation.y = Math.PI / 4;
+                bGroup.add(roof1, roof2);
+
+            } else if (st.id === "lake") {
+                const lakeWater = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 0.2, 24), waterMat);
+                lakeWater.position.y = 0.22;
+                bGroup.add(lakeWater);
+
+                const island = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.1, 1.4, 0.45, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 })
+                );
+                island.position.set(-0.6, 0.35, -0.4);
+                bGroup.add(island);
+
+                const archBridge = new THREE.Mesh(
+                    new THREE.TorusGeometry(1.2, 0.16, 8, 20, Math.PI),
+                    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+                );
+                archBridge.position.set(1.1, 0.35, 0.3);
+                archBridge.rotation.y = -0.4;
+                archBridge.castShadow = true;
+                bGroup.add(archBridge);
+
+            } else if (st.id === "mountain") {
+                const hillMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.88 });
+                const hill1 = new THREE.Mesh(new THREE.ConeGeometry(3.1, 4.2, 10), hillMat);
+                hill1.position.set(-0.4, 2.2, -0.5);
+                hill1.castShadow = true;
+                bGroup.add(hill1);
+
+                const hill2 = new THREE.Mesh(new THREE.ConeGeometry(2.2, 3.0, 9), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.85 }));
+                hill2.position.set(1.3, 1.6, 0.6);
+                hill2.castShadow = true;
+                bGroup.add(hill2);
+
+                const topPavilion = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+                topPavilion.position.set(-0.4, 4.45, -0.5);
+                bGroup.add(topPavilion);
+
+                const pMat = new THREE.MeshStandardMaterial({ color: 0xb45309 });
+                const col1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.4, 8), pMat);
+                col1.position.set(-0.9, 0.9, 2.5);
+                const col2 = col1.clone();
+                col2.position.set(0.9, 0.9, 2.5);
+                const beam = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.25, 0.35), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+                beam.position.set(0, 1.65, 2.5);
+                bGroup.add(col1, col2, beam);
+
+            } else if (st.id === "mall") {
+                const mallBody = new THREE.Mesh(
+                    new THREE.CylinderGeometry(2.4, 2.5, 2.8, 24),
+                    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+                );
+                mallBody.position.set(0, 1.6, -0.4);
+                mallBody.castShadow = true;
+                bGroup.add(mallBody);
+
+                const glassBand = new THREE.Mesh(
+                    new THREE.CylinderGeometry(2.53, 2.53, 1.1, 24),
+                    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.1, metalness: 0.85 })
+                );
+                glassBand.position.set(0, 1.9, -0.4);
+                bGroup.add(glassBand);
+
+                const glassDome = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.7, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.45),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.08, metalness: 0.7, transparent: true, opacity: 0.82 })
+                );
+                glassDome.position.set(0, 3.0, -0.4);
+                bGroup.add(glassDome);
+
+                const redArchMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28, metalness: 0.25 });
+                const arch1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.12, 8, 20, Math.PI), redArchMat);
+                arch1.position.set(-0.3, 0.2, 2.4);
+                arch1.rotation.y = 0.25;
+                const arch2 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.12, 8, 20, Math.PI), redArchMat);
+                arch2.position.set(0.3, 0.2, 2.4);
+                arch2.rotation.y = -0.25;
+                bGroup.add(arch1, arch2);
+
+            } else if (st.id === "zoo") {
+                const gateCream = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 });
+                const elephantBlue = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 });
+
+                const pL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.0, 0.65), gateCream);
+                pL.position.set(-1.5, 1.2, 1.8);
+                const pR = pL.clone();
+                pR.position.set(1.5, 1.2, 1.8);
+                const gateTop = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.45, 0.7), gateCream);
+                gateTop.position.set(0, 2.35, 1.8);
+                bGroup.add(pL, pR, gateTop);
+
+                [-1.5, 1.5].forEach(ex => {
+                    const eleBody = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.75), elephantBlue);
+                    eleBody.position.set(ex, 2.8, 1.8);
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.45), elephantBlue);
+                    trunk.position.set(ex, 2.75, 2.25);
+                    trunk.rotation.x = 0.5;
+                    bGroup.add(eleBody, trunk);
+                });
+
+                const giraffeMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+                const gBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.45, 0.8), giraffeMat);
+                gBody.position.set(-0.6, 0.7, -0.8);
+                const gNeck = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 0.2), giraffeMat);
+                gNeck.position.set(-0.6, 1.35, -0.5);
+                bGroup.add(gBody, gNeck);
+
+                const hut = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+                hut.position.set(1.1, 0.8, -1.0);
+                const thatch = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+                thatch.position.set(1.1, 1.85, -1.0);
+                bGroup.add(hut, thatch);
+            }
 
             scene.add(bGroup);
-            buildingMeshes.push({ houseMat, base });
+            clickableBuildings.push(bGroup);
         });
 
-        // --- 7. Q 版人偶生成函式 ---
-        function createQChar(clothesColorHex) {
+        // --- 9B. 大量擴充高寫實都市建築群（商辦高樓、住宅公寓、街角商鋪） ---
+        const acBoxMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.65 });
+        const roofParapetMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+
+        function buildRealisticBuilding(x, z, w, h, d, colorHex, isTower = false) {
+            const g = new THREE.Group();
+            g.position.set(x, 0, z);
+
+            // 寫實底座基座
+            const plinth = new THREE.Mesh(
+                new THREE.BoxGeometry(w + 0.24, 0.35, d + 0.24),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 })
+            );
+            plinth.position.y = 0.175;
+            plinth.receiveShadow = true;
+            g.add(plinth);
+
+            // 主建築體
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                roughness: isTower ? 0.25 : 0.62,
+                metalness: isTower ? 0.55 : 0.15
+            });
+            const mainMesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
+            mainMesh.position.y = 0.35 + h / 2;
+            mainMesh.castShadow = true;
+            mainMesh.receiveShadow = true;
+            g.add(mainMesh);
+
+            // 屋頂女兒牆
+            const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.14, 0.18, d + 0.14), roofParapetMat);
+            parapet.position.y = 0.35 + h + 0.09;
+            g.add(parapet);
+
+            // 屋頂冷氣外機與水塔細節
+            const ac = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.65, w * 0.35), 0.38, Math.min(0.55, d * 0.35)), acBoxMat);
+            ac.position.set(w * 0.18, 0.35 + h + 0.28, -d * 0.15);
+            ac.castShadow = true;
+            g.add(ac);
+
+            if (isTower && w >= 2.0) {
+                const tank = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.28, 0.28, 0.65, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 })
+                );
+                tank.position.set(-w * 0.22, 0.35 + h + 0.48, d * 0.12);
+                g.add(tank);
+            }
+
+            // 窗戶排列
+            const rows = Math.max(2, Math.min(7, Math.floor(h / 0.85)));
+            const cols = Math.max(2, Math.min(4, Math.floor(w / 0.7)));
+            addWindows(mainMesh, w * 0.78, h * 0.84, d, rows, cols, -h / 2);
+
+            scene.add(g);
+        }
+
+        // 原本 4 個填補街廓的高層建築群
+        const fillerBlocks = [
+            { x: 13, z: -39 }, { x: 13, z: 39 }, { x: -39, z: -13 }, { x: 39, z: 13 }
+        ];
+        const fillerColors = [0x94a3b8, 0x64748b, 0x38bdf8, 0xfbbf24, 0xe2e8f0, 0x475569];
+        fillerBlocks.forEach((fb, fIdx) => {
+            const blockGroup = new THREE.Group();
+            blockGroup.position.set(fb.x, 0, fb.z);
+
+            const sw = new THREE.Mesh(
+                new THREE.BoxGeometry(6.8, 0.2, 6.8),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85 })
+            );
+            sw.position.y = 0.1;
+            sw.receiveShadow = true;
+            blockGroup.add(sw);
+            scene.add(blockGroup);
+
+            buildRealisticBuilding(fb.x - 1.5, fb.z - 1.3, 1.85, 4.2, 1.85, fillerColors[fIdx % fillerColors.length], true);
+            buildRealisticBuilding(fb.x + 1.5, fb.z + 1.3, 2.05, 3.1, 2.05, fillerColors[(fIdx + 1) % fillerColors.length], false);
+            buildRealisticBuilding(fb.x + 1.4, fb.z - 1.5, 1.65, 5.2, 1.65, fillerColors[(fIdx + 2) % fillerColors.length], true);
+        });
+
+        // 新增 28 棟分佈於各街廓角落與側翼的寫實高樓、公寓與商鋪，讓整座城區更飽滿真實
+        const extraBuildings = [
+            // 西北與中北街區商辦與公寓
+            { x: -34, z: -34, w: 2.1, h: 4.8, d: 2.0, c: 0x64748b, t: true },
+            { x: -44, z: -34, w: 1.9, h: 3.2, d: 1.9, c: 0xe2e8f0, t: false },
+            { x: -18, z: -34, w: 2.2, h: 5.4, d: 2.0, c: 0x0284c7, t: true },
+            { x: -8,  z: -34, w: 1.8, h: 2.8, d: 1.8, c: 0xf59e0b, t: false },
+            // 科技園區與東側高樓群
+            { x: 34, z: -34, w: 2.3, h: 5.8, d: 2.2, c: 0x38bdf8, t: true },
+            { x: 44, z: -34, w: 2.0, h: 4.1, d: 2.0, c: 0x94a3b8, t: true },
+            { x: 34, z: -44, w: 1.9, h: 3.4, d: 1.9, c: 0xcbd5e1, t: false },
+            { x: 34, z: -18, w: 2.1, h: 4.5, d: 2.0, c: 0x475569, t: true },
+            // 市中心（巨城、青草湖、十八尖山、動物園周邊）
+            { x: -18, z: -18, w: 1.9, h: 3.8, d: 1.9, c: 0xf8fafc, t: false },
+            { x: -8,  z: -18, w: 2.2, h: 5.2, d: 2.1, c: 0x0ea5e9, t: true },
+            { x: 8,   z: -18, w: 2.0, h: 3.5, d: 1.9, c: 0xd97706, t: false },
+            { x: 18,  z: -18, w: 2.3, h: 6.1, d: 2.1, c: 0x64748b, t: true },
+            { x: -18, z: 8,   w: 2.0, h: 3.3, d: 1.9, c: 0xe2e8f0, t: false },
+            { x: -8,  z: 8,   w: 2.1, h: 4.6, d: 2.0, c: 0x94a3b8, t: true },
+            { x: 8,   z: 8,   w: 1.9, h: 3.0, d: 1.8, c: 0xfbbf24, t: false },
+            { x: 18,  z: 8,   w: 2.2, h: 4.9, d: 2.1, c: 0x475569, t: true },
+            // 南側（城隍廟、新竹公園、清交周邊）
+            { x: -44, z: 34,  w: 2.0, h: 3.6, d: 2.0, c: 0xd6d3d1, t: false },
+            { x: -34, z: 34,  w: 2.2, h: 4.7, d: 2.0, c: 0x94a3b8, t: true },
+            { x: -18, z: 34,  w: 1.9, h: 2.9, d: 1.9, c: 0xfef3c7, t: false },
+            { x: -8,  z: 34,  w: 2.1, h: 4.2, d: 2.0, c: 0x64748b, t: true },
+            { x: 8,   z: 34,  w: 2.3, h: 5.5, d: 2.1, c: 0x0284c7, t: true },
+            { x: 18,  z: 34,  w: 2.0, h: 3.7, d: 1.9, c: 0xe2e8f0, t: false },
+            { x: 34,  z: 34,  w: 2.4, h: 6.2, d: 2.2, c: 0x38bdf8, t: true },
+            { x: 44,  z: 34,  w: 2.0, h: 4.0, d: 2.0, c: 0x94a3b8, t: true },
+            // 麗池與西側街區補充
+            { x: -44, z: 8,   w: 1.9, h: 3.1, d: 1.9, c: 0xcbd5e1, t: false },
+            { x: -34, z: 8,   w: 2.1, h: 4.3, d: 2.0, c: 0x64748b, t: true },
+            { x: -44, z: -18, w: 2.0, h: 3.5, d: 1.9, c: 0xf8fafc, t: false },
+            { x: -34, z: -18, w: 2.2, h: 5.0, d: 2.0, c: 0x475569, t: true }
+        ];
+        extraBuildings.forEach(eb => {
+            buildRealisticBuilding(eb.x, eb.z, eb.w, eb.h, eb.d, eb.c, eb.t);
+        });
+
+        // --- 10. 3D 公車站牌與乘客上下車系統 ---
+        const busStops = [
+            { name: "🚏 巨城商圈站", x: -13, z: -3.6, sidewalkX: -13, sidewalkZ: -5.4 },
+            { name: "🚏 東門圓環站", x: 3.6, z: -13, sidewalkX: 5.4, sidewalkZ: -13 },
+            { name: "🚏 城隍廟站", x: -13, z: 3.6, sidewalkX: -13, sidewalkZ: 5.4 },
+            { name: "🚏 清交科園站", x: -3.6, z: 13, sidewalkX: -5.4, sidewalkZ: 13 }
+        ];
+
+        const busStopDivs = busStops.map((stop) => {
+            const stopGroup = new THREE.Group();
+            stopGroup.position.set(stop.x, 0, stop.z);
+
+            const post = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.05, 0.06, 2.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0x0f766e, metalness: 0.5, roughness: 0.4 })
+            );
+            post.position.y = 1.1;
+            post.castShadow = true;
+
+            const signBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(0.55, 0.75, 0.08),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+            );
+            signBoard.position.set(0, 1.85, 0);
+            signBoard.castShadow = true;
+
+            const shelterRoof = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.1, 1.1),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+            );
+            shelterRoof.position.set(0, 2.15, 0);
+            shelterRoof.castShadow = true;
+
+            const bench = new THREE.Mesh(
+                new THREE.BoxGeometry(1.8, 0.12, 0.45),
+                new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 })
+            );
+            bench.position.set(0, 0.45, 0);
+            bench.castShadow = true;
+
+            stopGroup.add(post, signBoard, shelterRoof, bench);
+            scene.add(stopGroup);
+
+            const div = document.createElement('div');
+            div.className = 'bus-stop-tag';
+            div.innerText = stop.name;
+            labelsContainer.appendChild(div);
+            return div;
+        });
+
+        // --- 11. 環形不消失的 3D 車輛與公車 ---
+        const cars = [];
+        const carColors = [0xef4444, 0xfacc15, 0x3b82f6, 0xf8fafc, 0xa855f7];
+
+        function createLoopCar(colorHex, minX, maxX, minZ, maxZ, startX, startZ, speed) {
+            const carGroup = new THREE.Group();
+            const chassis = new THREE.Mesh(
+                new THREE.BoxGeometry(1.4, 0.45, 0.85),
+                new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.22, metalness: 0.72 })
+            );
+            chassis.position.y = 0.35;
+            chassis.castShadow = true;
+            carGroup.add(chassis);
+
+            const cabin = new THREE.Mesh(
+                new THREE.BoxGeometry(0.8, 0.38, 0.72),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.9 })
+            );
+            cabin.position.set(-0.1, 0.72, 0);
+            carGroup.add(cabin);
+
+            const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const hl1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.16), headLightMat);
+            hl1.position.set(0.7, 0.38, 0.26);
+            const hl2 = hl1.clone();
+            hl2.position.z = -0.26;
+            carGroup.add(hl1, hl2);
+
+            carGroup.position.set(startX, 0.05, startZ);
+            scene.add(carGroup);
+            cars.push({
+                group: carGroup, minX, maxX, minZ, maxZ,
+                x: startX, z: startZ, vx: speed, vz: 0, speed
+            });
+        }
+
+        createLoopCar(carColors[0], -26, 26, -26, 26, -20, 1.4, 7.2);
+        createLoopCar(carColors[1], -26, 26, -26, 26, 20, -27.4, 6.8);
+        createLoopCar(carColors[2], -26, 26, -26, 26, -1.4, -20, 7.5);
+        createLoopCar(carColors[3], -26, 26, -26, 26, 27.4, 18, 6.5);
+        createLoopCar(carColors[4], -26, 26, -26, 26, 8, 27.4, 7.0);
+
+        const buses = [];
+        const alightingPassengers = [];
+
+        function createBus(stripeColorHex, minX, maxX, minZ, maxZ, startX, startZ, speed) {
+            const busGroup = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.35 });
+            const stripeMatBus = new THREE.MeshStandardMaterial({ color: stripeColorHex, roughness: 0.4 });
+            const busGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.9 });
+            const tireMatBus = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+
+            const body = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.15, 1.25), bodyMat);
+            body.position.y = 0.82;
+            body.castShadow = true;
+            busGroup.add(body);
+
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.14, 0.24, 1.29), stripeMatBus);
+            stripe.position.y = 0.62;
+            busGroup.add(stripe);
+
+            const acUnit = new THREE.Mesh(
+                new THREE.BoxGeometry(1.5, 0.22, 0.95),
+                new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.5 })
+            );
+            acUnit.position.set(-0.2, 1.5, 0);
+            acUnit.castShadow = true;
+            busGroup.add(acUnit);
+
+            const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 1.1), busGlassMat);
+            frontGlass.position.set(1.55, 1.05, 0);
+            const ledSign = new THREE.Mesh(
+                new THREE.BoxGeometry(0.1, 0.2, 0.75),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+            );
+            ledSign.position.set(1.57, 1.38, 0);
+            busGroup.add(frontGlass, ledSign);
+
+            [-0.9, -0.2, 0.5].forEach(wx => {
+                const winL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.42, 1.3), busGlassMat);
+                winL.position.set(wx, 1.05, 0);
+                busGroup.add(winL);
+            });
+
+            [[-0.95, 0.63], [-0.95, -0.63], [1.0, 0.63], [1.0, -0.63]].forEach(([wx, wz]) => {
+                const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 14), tireMatBus);
+                wheel.rotation.x = Math.PI / 2;
+                wheel.position.set(wx, 0.26, wz);
+                busGroup.add(wheel);
+            });
+
+            const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.22), hlMat);
+            hlL.position.set(1.56, 0.42, 0.42);
+            const hlR = hlL.clone();
+            hlR.position.z = -0.42;
+            busGroup.add(hlL, hlR);
+
+            busGroup.position.set(startX, 0.05, startZ);
+            scene.add(busGroup);
+            buses.push({
+                group: busGroup, minX, maxX, minZ, maxZ,
+                x: startX, z: startZ, vx: speed, vz: 0, speed,
+                state: "DRIVING", stopTimer: 0, visitedStops: new Set()
+            });
+        }
+
+        createBus(0x16a34a, -26, 26, -26, 26, -22, -1.4, 5.2);
+        createBus(0x0284c7, -26, 26, -26, 26, 24, 1.4, 5.0);
+
+        // --- 12. 3D 高空客機系統 ---
+        const airplaneGroup = new THREE.Group();
+        const fuselageMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.45 });
+        const liveryMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.32, metalness: 0.35 });
+        const cockpitMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.92 });
+
+        const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.42, 5.2, 16), fuselageMat);
+        fuselage.rotation.x = Math.PI / 2;
+        fuselage.castShadow = true;
+        airplaneGroup.add(fuselage);
+
+        const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.1, 16), fuselageMat);
+        noseCone.rotation.x = Math.PI / 2;
+        noseCone.position.z = 3.15;
+        airplaneGroup.add(noseCone);
+
+        const tailCone = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.2, 16), fuselageMat);
+        tailCone.rotation.x = -Math.PI / 2;
+        tailCone.position.z = -3.2;
+        airplaneGroup.add(tailCone);
+
+        const fuselageStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.43, 4.6, 16), liveryMat);
+        fuselageStripe.rotation.x = Math.PI / 2;
+        fuselageStripe.position.z = -0.1;
+        airplaneGroup.add(fuselageStripe);
+
+        const cockpitWindow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.55), cockpitMat);
+        cockpitWindow.position.set(0, 0.35, 2.35);
+        cockpitWindow.rotation.x = 0.25;
+        airplaneGroup.add(cockpitWindow);
+
+        const mainWing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.12, 1.5), fuselageMat);
+        mainWing.position.set(0, 0, 0.2);
+        mainWing.castShadow = true;
+        airplaneGroup.add(mainWing);
+
+        [-2.2, 2.2].forEach(ex => {
+            const engine = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.25, 1.1, 12),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.22 })
+            );
+            engine.rotation.x = Math.PI / 2;
+            engine.position.set(ex, -0.22, 0.35);
+            airplaneGroup.add(engine);
+        });
+
+        const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 1.1), liveryMat);
+        vTail.position.set(0, 0.75, -2.45);
+        vTail.rotation.x = -0.35;
+        const hTail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.75), fuselageMat);
+        hTail.position.set(0, 0.2, -2.55);
+        airplaneGroup.add(vTail, hTail);
+
+        const leftWingLight = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+        leftWingLight.position.set(-3.65, 0.02, 0.2);
+        const rightWingLight = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+        rightWingLight.position.set(3.65, 0.02, 0.2);
+        airplaneGroup.add(leftWingLight, rightWingLight);
+
+        airplaneGroup.position.set(0, 26, 0);
+        scene.add(airplaneGroup);
+        let planeAngle = 0;
+        const planeOrbitRadius = 34;
+        const planeAltitude = 26;
+
+        // --- 13. 3D 腳踏車交通工具系統 ---
+        const bikeGroup = new THREE.Group();
+        const bikeFrameMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.3, metalness: 0.65 });
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+        const metalPartMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.85 });
+
+        function createWheel() {
+            const wGroup = new THREE.Group();
+            const tire = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.065, 10, 20), tireMat);
+            tire.rotation.y = Math.PI / 2;
+            tire.castShadow = true;
+            wGroup.add(tire);
+
+            for (let s = 0; s < 4; s++) {
+                const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.64, 6), metalPartMat);
+                spoke.rotation.z = (s * Math.PI) / 4;
+                wGroup.add(spoke);
+            }
+            return wGroup;
+        }
+
+        const frontWheel = createWheel();
+        frontWheel.position.set(0, 0.34, 0.58);
+        const rearWheel = createWheel();
+        rearWheel.position.set(0, 0.34, -0.58);
+        bikeGroup.add(frontWheel, rearWheel);
+
+        const mainTube = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 1.05), bikeFrameMat);
+        mainTube.position.set(0, 0.58, 0);
+        mainTube.rotation.x = 0.22;
+        mainTube.castShadow = true;
+        bikeGroup.add(mainTube);
+
+        const seatPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8), metalPartMat);
+        seatPost.position.set(0, 0.65, -0.22);
+        seatPost.rotation.x = -0.25;
+        bikeGroup.add(seatPost);
+
+        const saddle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.07, 0.3),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+        );
+        saddle.position.set(0, 0.86, -0.27);
+        saddle.castShadow = true;
+        bikeGroup.add(saddle);
+
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 8), metalPartMat);
+        stem.position.set(0, 0.65, 0.48);
+        stem.rotation.x = 0.15;
+        bikeGroup.add(stem);
+
+        const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.62, 8), metalPartMat);
+        handlebar.rotation.z = Math.PI / 2;
+        handlebar.position.set(0, 0.92, 0.52);
+        bikeGroup.add(handlebar);
+
+        const crankGroup = new THREE.Group();
+        crankGroup.position.set(0, 0.38, -0.05);
+        const pedalBar = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.04, 0.05), metalPartMat);
+        crankGroup.add(pedalBar);
+        bikeGroup.add(crankGroup);
+
+        let bikePos = { x: 2.5, z: -4.5 };
+        let bikeAngle = 0.3;
+        let isRidingBike = false;
+        bikeGroup.position.set(bikePos.x, 0, bikePos.z);
+        bikeGroup.rotation.y = bikeAngle;
+        scene.add(bikeGroup);
+
+        // --- 14. Q 版人偶生成與下車乘客管理 ---
+        function createQChar(clothesColorHex, toolType = null) {
             const group = new THREE.Group();
-            const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.8 });
-            const clothesMat = new THREE.MeshStandardMaterial({ color: clothesColorHex, roughness: 0.8 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac, roughness: 0.78 });
+            const clothesMat = new THREE.MeshStandardMaterial({ color: clothesColorHex, roughness: 0.75 });
             const hairMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
             const limbMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
-            const bagMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8 });
 
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skinMat);
-            head.position.y = 0.95;
+            head.position.y = 0.98;
             head.castShadow = true;
             group.add(head);
 
             const hair = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
-            hair.position.y = 1.0;
+            hair.position.y = 1.03;
             group.add(hair);
 
             const body = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.25), clothesMat);
-            body.position.y = 0.5;
+            body.position.y = 0.52;
             body.castShadow = true;
             group.add(body);
 
-            const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.35, 0.15), bagMat);
-            backpack.position.set(0, 0.5, -0.18);
-            group.add(backpack);
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.36, 0.11), skinMat);
+            leftArm.position.set(-0.28, 0.52, 0);
+            group.add(leftArm);
 
-            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.12), limbMat);
-            leftLeg.position.set(-0.1, 0.16, 0);
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.36, 0.11), skinMat);
+            rightArm.position.set(0.28, 0.52, 0);
+            group.add(rightArm);
+
+            if (toolType === 'axe') {
+                const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7), trunkMat);
+                handle.position.set(0, -0.1, 0.2);
+                handle.rotation.x = Math.PI / 3;
+                const blade = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.05, 0.22, 0.25),
+                    new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85, roughness: 0.2 })
+                );
+                blade.position.set(0, 0.25, 0.08);
+                handle.add(blade);
+                rightArm.add(handle);
+            } else if (toolType === 'sapling') {
+                const pot = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.12, 0.09, 0.18, 8),
+                    new THREE.MeshStandardMaterial({ color: 0xb45309 })
+                );
+                pot.position.set(0, -0.15, 0.15);
+                const leaf = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.16, 0.32, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x22c55e })
+                );
+                leaf.position.y = 0.2;
+                pot.add(leaf);
+                rightArm.add(pot);
+            }
+
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12), limbMat);
+            leftLeg.position.set(-0.1, 0.17, 0);
             group.add(leftLeg);
 
-            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.12), limbMat);
-            rightLeg.position.set(0.1, 0.16, 0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12), limbMat);
+            rightLeg.position.set(0.1, 0.17, 0);
             group.add(rightLeg);
 
-            return { group, leftLeg, rightLeg };
+            return { group, leftLeg, rightLeg, leftArm, rightArm };
         }
 
-        // 主角
+        const passengerPalette = [0xec4899, 0x8b5cf6, 0xf59e0b, 0x06b6d4, 0xe11d48];
+        function spawnAlightingPassenger(bus, stop) {
+            const colorHex = passengerPalette[Math.floor(Math.random() * passengerPalette.length)];
+            const pChar = createQChar(colorHex);
+            pChar.group.position.set(bus.x, 0, bus.z);
+            scene.add(pChar.group);
+            alightingPassengers.push({
+                ...pChar,
+                x: bus.x,
+                z: bus.z,
+                targetX: stop.sidewalkX + (Math.random() - 0.5) * 2.2,
+                targetZ: stop.sidewalkZ + (Math.random() - 0.5) * 1.4,
+                phase: "TO_STOP",
+                waitTimer: 2.0 + Math.random() * 2.0
+            });
+        }
+
         const playerChar = createQChar(0x2563eb);
         scene.add(playerChar.group);
-        let playerPos = { x: 0, z: -10 };
+        let playerPos = { x: 0, z: -5 };
         let playerAngle = 0;
+        playerChar.group.position.set(playerPos.x, 0, playerPos.z);
 
-        // 🪓 伐木工 NPC
-        const lumberjack = createQChar(0xdc2626);
-        lumberjack.group.position.set(15, 0, 15);
+        const lumberjack = createQChar(0xdc2626, 'axe');
+        lumberjack.group.position.set(18, 0, 18);
         scene.add(lumberjack.group);
-        let ljPos = { x: 15, z: 15 }, ljTarget = { x: 0, z: 0 }, ljState = "WALKING", ljTimer = 0;
+        let ljPos = { x: 18, z: 18 }, ljTarget = { x: 0, z: 0 }, ljState = "WALKING", ljTimer = 0;
 
-        // 🌱 園丁 NPC
-        const gardener = createQChar(0x16a34a);
-        gardener.group.position.set(-15, 0, -15);
+        const gardener = createQChar(0x16a34a, 'sapling');
+        gardener.group.position.set(-18, 0, -18);
         scene.add(gardener.group);
-        let gdPos = { x: -15, z: -15 }, gdTarget = { x: 0, z: 0 }, gdState = "WALKING", gdTimer = 0;
+        let gdPos = { x: -18, z: -18 }, gdTarget = { x: 0, z: 0 }, gdState = "WALKING", gdTimer = 0;
 
-        function pickLjTarget() { ljTarget.x = (Math.random() - 0.5) * 80; ljTarget.z = (Math.random() - 0.5) * 80; }
-        function pickGdTarget() { gdTarget.x = (Math.random() - 0.5) * 80; gdTarget.z = (Math.random() - 0.5) * 80; }
+        function pickLjTarget() { ljTarget.x = (Math.random() - 0.5) * 75; ljTarget.z = (Math.random() - 0.5) * 75; }
+        function pickGdTarget() { gdTarget.x = (Math.random() - 0.5) * 75; gdTarget.z = (Math.random() - 0.5) * 75; }
         pickLjTarget(); pickGdTarget();
 
-        // 一般 NPC
         const npcs = [];
-        stations.forEach((st) => {
+        const npcColors = [0xf59e0b, 0x8b5cf6, 0xec4899, 0x14b8a6];
+        stations.forEach((st, sIdx) => {
             for (let i = 0; i < 2; i++) {
-                const npc = createQChar(0xf59e0b);
-                const startX = st.pos.x + (Math.random() - 0.5) * 6;
-                const startZ = st.pos.z + (Math.random() - 0.5) * 6;
+                const npc = createQChar(npcColors[(sIdx + i) % npcColors.length]);
+                const startX = st.pos.x + (Math.random() - 0.5) * 5;
+                const startZ = st.pos.z + 3.6 + (Math.random() - 0.5) * 1.2;
                 npc.group.position.set(startX, 0, startZ);
                 scene.add(npc.group);
-                npcs.push({ ...npc, centerX: st.pos.x, centerZ: st.pos.z, x: startX, z: startZ, targetX: startX, targetZ: startZ, speed: 1.2, timer: 0 });
+                npcs.push({
+                    ...npc, centerX: st.pos.x, centerZ: st.pos.z + 3.6,
+                    x: startX, z: startZ, targetX: startX, targetZ: startZ,
+                    speed: 1.0 + Math.random() * 0.5, timer: Math.random() * 3
+                });
             }
         });
 
-        // --- 8. 互動控制 (視角切換與日夜) ---
-        let isOrbitMode = false; // 預設跟隨主角
-        const keys = {};
-        window.addEventListener('keydown', (e) => {
-            keys[e.key.toLowerCase()] = true;
-            if (e.key.toLowerCase() === 'c') toggleNightMode();
-            if (e.key.toLowerCase() === 'v') toggleViewMode();
-        });
-        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
-
-        function toggleViewMode() {
-            isOrbitMode = !isOrbitMode;
-            controls.enabled = isOrbitMode;
-            if (isOrbitMode) {
-                controls.target.copy(playerChar.group.position);
-                document.getElementById('cam-mode').innerText = "360度全景模式 (可滑鼠縮放/旋轉)";
+        // --- 15. 腳踏車上下車與三視角切換 ---
+        function toggleBike() {
+            const distToBike = Math.hypot(playerPos.x - bikePos.x, playerPos.z - bikePos.z);
+            if (!isRidingBike) {
+                if (distToBike <= 3.2) {
+                    isRidingBike = true;
+                    playerPos.x = bikePos.x;
+                    playerPos.z = bikePos.z;
+                    playerAngle = bikeAngle;
+                    document.getElementById('transport-text').innerText = "🚲 騎腳踏車中";
+                    document.getElementById('bike-prompt').innerText = "🚲 按 E 下車";
+                }
             } else {
-                document.getElementById('cam-mode').innerText = "跟隨主角模式";
+                isRidingBike = false;
+                bikePos.x = playerPos.x + Math.cos(playerAngle) * 1.1;
+                bikePos.z = playerPos.z - Math.sin(playerAngle) * 1.1;
+                bikeAngle = playerAngle;
+                bikeGroup.position.set(bikePos.x, 0, bikePos.z);
+                bikeGroup.rotation.y = bikeAngle;
+                playerChar.group.position.y = 0;
+                playerChar.leftArm.rotation.x = 0;
+                playerChar.rightArm.rotation.x = 0;
+                document.getElementById('transport-text').innerText = "步行";
             }
         }
+
+        let viewMode = 0; // 0 = FOLLOW, 1 = FIRST_PERSON, 2 = ORBIT
+        let fpYaw = 0;
+        let fpPitch = 0;
+        let isFpDragging = false;
+        let lastFpMouse = { x: 0, y: 0 };
+
+        renderer.domElement.addEventListener('mousedown', (e) => {
+            if (viewMode === 1 && e.button === 0) {
+                isFpDragging = true;
+                lastFpMouse = { x: e.clientX, y: e.clientY };
+            }
+        });
+        window.addEventListener('mousemove', (e) => {
+            if (viewMode === 1 && isFpDragging) {
+                const dx = e.clientX - lastFpMouse.x;
+                const dy = e.clientY - lastFpMouse.y;
+                fpYaw -= dx * 0.004;
+                fpPitch = Math.max(-Math.PI / 2.5, Math.min(Math.PI / 2.5, fpPitch - dy * 0.004));
+                lastFpMouse = { x: e.clientX, y: e.clientY };
+            }
+        });
+        window.addEventListener('mouseup', () => { isFpDragging = false; });
+
+        function applyViewMode() {
+            const modeLabel = document.getElementById('cam-mode');
+            const pBadge = document.getElementById('player-badge');
+
+            if (viewMode === 0) {
+                controls.enabled = false;
+                playerChar.group.visible = true;
+                modeLabel.innerText = "跟隨主角模式";
+            } else if (viewMode === 1) {
+                controls.enabled = false;
+                playerChar.group.visible = false;
+                pBadge.style.display = 'none';
+                fpYaw = playerAngle;
+                fpPitch = -0.08;
+                camera.position.set(playerPos.x, isRidingBike ? 1.95 : 1.65, playerPos.z);
+                modeLabel.innerText = "第一人稱視角 (WASD移動 + 滑鼠拖曳環顧)";
+            } else if (viewMode === 2) {
+                controls.enabled = true;
+                playerChar.group.visible = true;
+                controls.target.set(playerPos.x, 0, playerPos.z);
+                camera.position.set(playerPos.x, 38, playerPos.z + 45);
+                modeLabel.innerText = "360度全景模式 (滑鼠旋轉/滾輪縮放)";
+            }
+        }
+
+        function toggleViewMode() {
+            viewMode = (viewMode + 1) % 3;
+            applyViewMode();
+        }
+
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            keys[key] = true;
+            if (key === 'c') toggleNightMode();
+            if (key === 'v') toggleViewMode();
+            if (key === 'e') toggleBike();
+            if (key === 'escape') closeModal();
+        });
+        window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
 
         let isNight = false;
         function toggleNightMode() {
@@ -395,25 +1624,73 @@
             if (isNight) {
                 scene.background.set(0x050b18);
                 scene.fog.color.set(0x050b18);
-                ambientLight.intensity = 0.25;
-                dirLight.intensity = 0.2;
+                hemiLight.intensity = 0.22;
+                dirLight.intensity = 0.28;
                 dirLight.color.set(0x38bdf8);
-                buildingMeshes.forEach(b => { b.houseMat.emissive.set(0xfde047); b.houseMat.emissiveIntensity = 0.7; });
-                lampMeshes.forEach(bulb => { bulb.material.color.set(0xfef08a); bulb.material.emissive.set(0xfde047); bulb.material.emissiveIntensity = 1.0; });
+
+                windowMeshes.forEach(w => {
+                    w.color.set(0xfef08a);
+                    w.emissive.set(0xfde047);
+                    w.emissiveIntensity = 0.95;
+                });
+                lampMeshes.forEach(bulb => {
+                    bulb.material.color.set(0xfef08a);
+                    bulb.material.emissive.set(0xfde047);
+                    bulb.material.emissiveIntensity = 1.25;
+                });
+                lampLights.forEach(pl => { pl.intensity = 1.8; });
                 document.getElementById('mode-text').innerText = "夜晚點燈城市";
             } else {
-                scene.background.set(0x87ceeb);
-                scene.fog.color.set(0x87ceeb);
-                ambientLight.intensity = 0.7;
-                dirLight.intensity = 1.0;
-                dirLight.color.set(0xfff8e7);
-                buildingMeshes.forEach(b => { b.houseMat.emissive.set(0x000000); b.houseMat.emissiveIntensity = 0; });
-                lampMeshes.forEach(bulb => { bulb.material.color.set(0x94a3b8); bulb.material.emissive.set(0x000000); bulb.material.emissiveIntensity = 0; });
+                scene.background.set(0x8ecae6);
+                scene.fog.color.set(0x8ecae6);
+                hemiLight.intensity = 0.72;
+                dirLight.intensity = 1.45;
+                dirLight.color.set(0xfffbeb);
+
+                windowMeshes.forEach(w => {
+                    w.color.set(0x0f172a);
+                    w.emissive.set(0x000000);
+                    w.emissiveIntensity = 0;
+                });
+                lampMeshes.forEach(bulb => {
+                    bulb.material.color.set(0x94a3b8);
+                    bulb.material.emissive.set(0x000000);
+                    bulb.material.emissiveIntensity = 0;
+                });
+                lampLights.forEach(pl => { pl.intensity = 0; });
                 document.getElementById('mode-text').innerText = "白天都市";
             }
         }
 
-        // --- 9. 動態渲染迴圈 ---
+        function stepAlongRectLoop(entity, delta) {
+            let rem = entity.speed * delta;
+            while (rem > 0.0001) {
+                if (Math.abs(entity.z - entity.minZ) < 0.2 && entity.x < entity.maxX) {
+                    const step = Math.min(rem, entity.maxX - entity.x);
+                    entity.x += step;
+                    entity.group.rotation.y = 0;
+                    rem -= step;
+                } else if (Math.abs(entity.x - entity.maxX) < 0.2 && entity.z < entity.maxZ) {
+                    const step = Math.min(rem, entity.maxZ - entity.z);
+                    entity.z += step;
+                    entity.group.rotation.y = Math.PI / 2;
+                    rem -= step;
+                } else if (Math.abs(entity.z - entity.maxZ) < 0.2 && entity.x > entity.minX) {
+                    const step = Math.min(rem, entity.x - entity.minX);
+                    entity.x -= step;
+                    entity.group.rotation.y = Math.PI;
+                    rem -= step;
+                } else {
+                    const step = Math.min(rem, Math.max(0.01, entity.z - entity.minZ));
+                    entity.z -= step;
+                    entity.group.rotation.y = -Math.PI / 2;
+                    rem -= step;
+                }
+            }
+            entity.group.position.set(entity.x, 0.05, entity.z);
+        }
+
+        // --- 16. 動態渲染迴圈 ---
         const clock = new THREE.Clock();
         let unlockedCount = 0;
 
@@ -422,49 +1699,209 @@
             const delta = clock.getDelta();
             const time = clock.getElapsedTime();
 
-            let moveSpeed = 5;
-            let moving = false;
-            let dx = 0, dz = 0;
+            clouds.forEach(c => {
+                c.group.position.x += c.speed * delta;
+                if (c.group.position.x > 60) c.group.position.x = -60;
+            });
 
-            if (keys['w'] || keys['arrowup']) { dz -= 1; moving = true; }
-            if (keys['s'] || keys['arrowdown']) { dz += 1; moving = true; }
-            if (keys['a'] || keys['arrowleft']) { dx -= 1; moving = true; }
-            if (keys['d'] || keys['arrowright']) { dx += 1; moving = true; }
+            cars.forEach(car => {
+                stepAlongRectLoop(car, delta);
+            });
 
-            if (moving) {
-                playerPos.x += dx * moveSpeed * delta;
-                playerPos.z += dz * moveSpeed * delta;
-                playerPos.x = Math.max(-55, Math.min(55, playerPos.x));
-                playerPos.z = Math.max(-55, Math.min(55, playerPos.z));
+            buses.forEach((bus, bIdx) => {
+                if (bus.state === "DRIVING") {
+                    stepAlongRectLoop(bus, delta);
 
-                playerChar.group.position.set(playerPos.x, 0, playerPos.z);
-                playerAngle = Math.atan2(dx, dz);
-                playerChar.group.rotation.y = playerAngle;
-
-                playerChar.leftLeg.rotation.x = Math.sin(time * 15) * 0.6;
-                playerChar.rightLeg.rotation.x = -Math.sin(time * 15) * 0.6;
-
-                stations.forEach((st, idx) => {
-                    const dist = Math.hypot(playerPos.x - st.pos.x, playerPos.z - st.pos.z);
-                    if (dist < 3.5 && unlockedCount <= idx) {
-                        unlockedCount = Math.max(unlockedCount, idx + 1);
-                        document.getElementById('progress').innerText = unlockedCount;
+                    busStops.forEach((stop, sIdx) => {
+                        const key = `${bIdx}-${sIdx}`;
+                        const dist = Math.hypot(bus.x - stop.x, bus.z - stop.z);
+                        if (dist < 1.8 && !bus.visitedStops.has(key)) {
+                            bus.visitedStops.add(key);
+                            if (bus.visitedStops.size > busStops.length * 2) {
+                                bus.visitedStops.clear();
+                            }
+                            bus.state = "STOPPED";
+                            bus.stopTimer = 2.6;
+                            const count = 1 + Math.floor(Math.random() * 2);
+                            for (let k = 0; k < count; k++) {
+                                spawnAlightingPassenger(bus, stop);
+                            }
+                        }
+                    });
+                } else if (bus.state === "STOPPED") {
+                    bus.stopTimer -= delta;
+                    if (bus.stopTimer <= 0) {
+                        bus.state = "DRIVING";
                     }
-                });
-            } else {
-                playerChar.leftLeg.rotation.x = 0;
-                playerChar.rightLeg.rotation.x = 0;
+                }
+            });
+
+            for (let i = alightingPassengers.length - 1; i >= 0; i--) {
+                const p = alightingPassengers[i];
+                const dx = p.targetX - p.x;
+                const dz = p.targetZ - p.z;
+                const dist = Math.hypot(dx, dz);
+
+                if (dist > 0.25) {
+                    const walkSpeed = 2.1;
+                    p.x += (dx / dist) * walkSpeed * delta;
+                    p.z += (dz / dist) * walkSpeed * delta;
+                    p.group.position.set(p.x, 0, p.z);
+                    p.group.rotation.y = Math.atan2(dx, dz);
+                    p.leftLeg.rotation.x = Math.sin(time * 12) * 0.5;
+                    p.rightLeg.rotation.x = -Math.sin(time * 12) * 0.5;
+                } else {
+                    p.leftLeg.rotation.x = 0;
+                    p.rightLeg.rotation.x = 0;
+                    if (p.phase === "TO_STOP") {
+                        p.waitTimer -= delta;
+                        if (p.waitTimer <= 0) {
+                            p.phase = "STROLL";
+                            p.targetX = Math.max(-44, Math.min(44, p.x + (Math.random() - 0.5) * 9));
+                            p.targetZ = Math.max(-44, Math.min(44, p.z + (Math.random() - 0.5) * 9));
+                        }
+                    } else {
+                        p.phase = "DONE";
+                    }
+                }
             }
 
-            // --- 🪓 伐木工 AI ---
+            planeAngle += delta * 0.24;
+            const px = Math.cos(planeAngle) * planeOrbitRadius;
+            const pz = Math.sin(planeAngle) * planeOrbitRadius;
+            airplaneGroup.position.set(px, planeAltitude + Math.sin(time * 1.5) * 0.8, pz);
+            const tangentX = -Math.sin(planeAngle);
+            const tangentZ = Math.cos(planeAngle);
+            airplaneGroup.rotation.y = Math.atan2(tangentX, tangentZ);
+            airplaneGroup.rotation.z = -0.18;
+
+            const bikePromptEl = document.getElementById('bike-prompt');
+            const distToBike = Math.hypot(playerPos.x - bikePos.x, playerPos.z - bikePos.z);
+            if (isRidingBike) {
+                bikePromptEl.style.display = 'block';
+                bikePromptEl.innerText = "🚲 按 E 下車";
+            } else if (distToBike <= 3.2) {
+                bikePromptEl.style.display = 'block';
+                bikePromptEl.innerText = "🚲 按 E 騎上腳踏車";
+            } else {
+                bikePromptEl.style.display = 'none';
+            }
+
+            const baseSpeed = isRidingBike ? 11.5 : 5.5;
+            let moveSpeed = keys['shift'] ? baseSpeed * 1.45 : baseSpeed;
+            let moving = false;
+            let forward = 0, right = 0;
+
+            if (keys['w'] || keys['arrowup']) { forward += 1; moving = true; }
+            if (keys['s'] || keys['arrowdown']) { forward -= 1; moving = true; }
+            if (keys['a'] || keys['arrowleft']) { right -= 1; moving = true; }
+            if (keys['d'] || keys['arrowright']) { right += 1; moving = true; }
+
+            if (moving) {
+                let dx = 0, dz = 0;
+                if (viewMode === 1) {
+                    const fwdX = -Math.sin(fpYaw);
+                    const fwdZ = -Math.cos(fpYaw);
+                    const rgtX = Math.cos(fpYaw);
+                    const rgtZ = -Math.sin(fpYaw);
+                    dx = fwdX * forward + rgtX * right;
+                    dz = fwdZ * forward + rgtZ * right;
+                } else {
+                    dx = right;
+                    dz = -forward;
+                }
+
+                const len = Math.hypot(dx, dz);
+                if (len > 0) {
+                    dx /= len; dz /= len;
+                    playerPos.x = Math.max(-55, Math.min(55, playerPos.x + dx * moveSpeed * delta));
+                    playerPos.z = Math.max(-55, Math.min(55, playerPos.z + dz * moveSpeed * delta));
+                    playerAngle = Math.atan2(dx, dz);
+
+                    if (isRidingBike) {
+                        bikePos.x = playerPos.x;
+                        bikePos.z = playerPos.z;
+                        bikeAngle = playerAngle;
+                        bikeGroup.position.set(bikePos.x, 0, bikePos.z);
+                        bikeGroup.rotation.y = bikeAngle;
+
+                        frontWheel.rotation.x += moveSpeed * delta * 2.8;
+                        rearWheel.rotation.x += moveSpeed * delta * 2.8;
+                        crankGroup.rotation.x += moveSpeed * delta * 3.5;
+
+                        playerChar.group.position.set(playerPos.x, 0.36, playerPos.z);
+                        playerChar.group.rotation.y = playerAngle;
+                        playerChar.leftLeg.rotation.x = Math.sin(time * 18) * 0.65 - 0.5;
+                        playerChar.rightLeg.rotation.x = -Math.sin(time * 18) * 0.65 - 0.5;
+                        playerChar.leftArm.rotation.x = -0.85;
+                        playerChar.rightArm.rotation.x = -0.85;
+                    } else {
+                        playerChar.group.position.set(playerPos.x, 0, playerPos.z);
+                        playerChar.group.rotation.y = playerAngle;
+                        const swing = Math.sin(time * 15) * 0.6;
+                        playerChar.leftLeg.rotation.x = swing;
+                        playerChar.rightLeg.rotation.x = -swing;
+                        playerChar.leftArm.rotation.x = -swing * 0.8;
+                        playerChar.rightArm.rotation.x = swing * 0.8;
+                    }
+
+                    stations.forEach((st, idx) => {
+                        const dist = Math.hypot(playerPos.x - st.pos.x, playerPos.z - st.pos.z);
+                        if (dist < 4.8 && unlockedCount <= idx) {
+                            unlockedCount = Math.max(unlockedCount, idx + 1);
+                            document.getElementById('progress').innerText = unlockedCount;
+                        }
+                    });
+                }
+            } else {
+                if (isRidingBike) {
+                    playerChar.group.position.set(playerPos.x, 0.36, playerPos.z);
+                    playerChar.group.rotation.y = playerAngle;
+                    playerChar.leftLeg.rotation.x = -0.45;
+                    playerChar.rightLeg.rotation.x = -0.45;
+                    playerChar.leftArm.rotation.x = -0.85;
+                    playerChar.rightArm.rotation.x = -0.85;
+                } else {
+                    playerChar.group.position.set(playerPos.x, 0, playerPos.z);
+                    playerChar.leftLeg.rotation.x = 0;
+                    playerChar.rightLeg.rotation.x = 0;
+                    playerChar.leftArm.rotation.x = 0;
+                    playerChar.rightArm.rotation.x = 0;
+                }
+            }
+
+            npcs.forEach(npc => {
+                npc.timer -= delta;
+                if (npc.timer <= 0) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const r = 1.5 + Math.random() * 2.5;
+                    npc.targetX = npc.centerX + Math.cos(angle) * r;
+                    npc.targetZ = npc.centerZ + Math.sin(angle) * r;
+                    npc.timer = 2.5 + Math.random() * 3.5;
+                }
+                const tdx = npc.targetX - npc.x, tdz = npc.targetZ - npc.z, dist = Math.hypot(tdx, tdz);
+                if (dist > 0.3) {
+                    npc.x += (tdx / dist) * npc.speed * delta;
+                    npc.z += (tdz / dist) * npc.speed * delta;
+                    npc.group.position.set(npc.x, 0, npc.z);
+                    npc.group.rotation.y = Math.atan2(tdx, tdz);
+                    npc.leftLeg.rotation.x = Math.sin(time * 10) * 0.45;
+                    npc.rightLeg.rotation.x = -Math.sin(time * 10) * 0.45;
+                } else {
+                    npc.leftLeg.rotation.x = 0;
+                    npc.rightLeg.rotation.x = 0;
+                }
+            });
+
             if (ljState === "WALKING") {
                 const tdx = ljTarget.x - ljPos.x, tdz = ljTarget.z - ljPos.z, dist = Math.hypot(tdx, tdz);
                 if (dist > 1.0) {
-                    ljPos.x += (tdx / dist) * 2.0 * delta;
-                    ljPos.z += (tdz / dist) * 2.0 * delta;
+                    ljPos.x = Math.max(-44, Math.min(44, ljPos.x + (tdx / dist) * 2.2 * delta));
+                    ljPos.z = Math.max(-44, Math.min(44, ljPos.z + (tdz / dist) * 2.2 * delta));
                     lumberjack.group.position.set(ljPos.x, 0, ljPos.z);
                     lumberjack.group.rotation.y = Math.atan2(tdx, tdz);
                     lumberjack.leftLeg.rotation.x = Math.sin(time * 12) * 0.5;
+                    lumberjack.rightLeg.rotation.x = -Math.sin(time * 12) * 0.5;
 
                     treeGroups.forEach((t) => {
                         if (t.position.distanceTo(lumberjack.group.position) < 2.5) { ljState = "CHOPPING"; ljTimer = 1.5; }
@@ -472,8 +1909,9 @@
                 } else { pickLjTarget(); }
             } else if (ljState === "CHOPPING") {
                 ljTimer -= delta;
-                lumberjack.leftLeg.rotation.x = Math.sin(time * 30) * 0.4;
+                lumberjack.rightArm.rotation.x = Math.sin(time * 24) * 1.1;
                 if (ljTimer <= 0) {
+                    lumberjack.rightArm.rotation.x = 0;
                     let closest = -1, minDist = 999;
                     treeGroups.forEach((t, i) => {
                         const d = t.position.distanceTo(lumberjack.group.position);
@@ -487,60 +1925,83 @@
                 }
             }
 
-            // --- 🌱 園丁 AI ---
             if (gdState === "WALKING") {
                 const tdx = gdTarget.x - gdPos.x, tdz = gdTarget.z - gdPos.z, dist = Math.hypot(tdx, tdz);
                 if (dist > 1.0) {
-                    gdPos.x += (tdx / dist) * 2.0 * delta;
-                    gdPos.z += (tdz / dist) * 2.0 * delta;
+                    gdPos.x = Math.max(-44, Math.min(44, gdPos.x + (tdx / dist) * 2.2 * delta));
+                    gdPos.z = Math.max(-44, Math.min(44, gdPos.z + (tdz / dist) * 2.2 * delta));
                     gardener.group.position.set(gdPos.x, 0, gdPos.z);
                     gardener.group.rotation.y = Math.atan2(tdx, tdz);
-                    gardener.rightLeg.rotation.x = Math.sin(time * 12) * 0.5;
+                    gardener.leftLeg.rotation.x = Math.sin(time * 12) * 0.5;
+                    gardener.rightLeg.rotation.x = -Math.sin(time * 12) * 0.5;
 
-                    if (Math.random() < 0.01 && treeGroups.length < 60) { gdState = "PLANTING"; gdTimer = 1.5; }
+                    const nearSt = stations.some(st => Math.hypot(gdPos.x - st.pos.x, gdPos.z - st.pos.z) < 5.5);
+                    if (Math.random() < 0.015 && treeGroups.length < 60 && !isOnRoad(gdPos.x, gdPos.z, 4.5) && !nearSt && gdPos.x < 44) {
+                        gdState = "PLANTING"; gdTimer = 1.5;
+                    }
                 } else { pickGdTarget(); }
             } else if (gdState === "PLANTING") {
                 gdTimer -= delta;
-                gardener.rightLeg.rotation.x = Math.sin(time * 30) * 0.4;
+                gardener.rightArm.rotation.x = Math.sin(time * 20) * 0.7;
                 if (gdTimer <= 0) {
-                    createCityTree(gdPos.x + (Math.random() - 0.5) * 2, gdPos.z + (Math.random() - 0.5) * 2, 1.0);
+                    gardener.rightArm.rotation.x = 0;
+                    createCityTree(gdPos.x + (Math.random() - 0.5) * 1.5, gdPos.z + (Math.random() - 0.5) * 1.5, 1.0);
                     gdState = "WALKING"; pickGdTarget();
                 }
             }
 
-            // 視角切換處理
-            if (isOrbitMode) {
-                controls.update();
-            } else {
-                camera.position.x = playerChar.group.position.x;
-                camera.position.z = playerChar.group.position.z + 18;
+            if (viewMode === 0) {
+                camera.position.x = playerPos.x;
+                camera.position.z = playerPos.z + 18;
                 camera.position.y = 14;
-                camera.lookAt(playerChar.group.position.x, playerChar.group.position.y + 1, playerChar.group.position.z);
+                camera.lookAt(playerPos.x, 1.0, playerPos.z);
+            } else if (viewMode === 1) {
+                const eyeHeight = isRidingBike ? 1.95 : 1.65;
+                const bob = moving ? Math.sin(time * (isRidingBike ? 18 : 15)) * 0.05 : 0;
+                camera.position.set(playerPos.x, eyeHeight + bob, playerPos.z);
+                const euler = new THREE.Euler(fpPitch, fpYaw, 0, 'YXZ');
+                camera.quaternion.setFromEuler(euler);
+            } else if (viewMode === 2) {
+                controls.update();
             }
 
-            // 更新標籤位置
-            function updateBadge(charGroup, badgeId) {
-                const vector = new THREE.Vector3(charGroup.position.x, 2.2, charGroup.position.z);
-                vector.project(camera);
-                const x = (vector.x *  .5 + .5) * window.innerWidth;
-                const y = (vector.y * -.5 + .5) * window.innerHeight;
+            function updateBadge(charGroup, badgeId, isPlayer = false) {
                 const el = document.getElementById(badgeId);
+                if (isPlayer && viewMode === 1) {
+                    el.style.display = 'none';
+                    return;
+                }
+                const heightOffset = isPlayer && isRidingBike ? 2.65 : 2.3;
+                const vector = new THREE.Vector3(charGroup.position.x, heightOffset, charGroup.position.z);
+                vector.project(camera);
+                const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (vector.y * -0.5 + 0.5) * window.innerHeight;
                 el.style.left = `${x}px`;
                 el.style.top = `${y}px`;
                 el.style.display = vector.z < 1 ? 'block' : 'none';
             }
-            updateBadge(playerChar.group, 'player-badge');
-            updateBadge(lumberjack.group, 'lumberjack-badge');
-            updateBadge(gardener.group, 'gardener-badge');
+            updateBadge(playerChar.group, 'player-badge', true);
+            updateBadge(lumberjack.group, 'lumberjack-badge', false);
+            updateBadge(gardener.group, 'gardener-badge', false);
 
             stations.forEach((st, idx) => {
-                const vector = new THREE.Vector3(st.pos.x, 3.5, st.pos.z);
+                const vector = new THREE.Vector3(st.pos.x, 4.6, st.pos.z);
                 vector.project(camera);
-                const x = (vector.x *  .5 + .5) * window.innerWidth;
-                const y = (vector.y * -.5 + .5) * window.innerHeight;
+                const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (vector.y * -0.5 + 0.5) * window.innerHeight;
                 labelDivs[idx].style.left = `${x}px`;
                 labelDivs[idx].style.top = `${y}px`;
                 labelDivs[idx].style.display = vector.z < 1 ? 'block' : 'none';
+            });
+
+            busStops.forEach((stop, idx) => {
+                const vector = new THREE.Vector3(stop.x, 2.75, stop.z);
+                vector.project(camera);
+                const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (vector.y * -0.5 + 0.5) * window.innerHeight;
+                busStopDivs[idx].style.left = `${x}px`;
+                busStopDivs[idx].style.top = `${y}px`;
+                busStopDivs[idx].style.display = vector.z < 1 ? 'block' : 'none';
             });
 
             renderer.render(scene, camera);
