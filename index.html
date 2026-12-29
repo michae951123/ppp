@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>海島港口物流與漁獲冷鏈 3D 互動地圖</title>
+  <meta name="description" content="操作 3D 港區地圖，依序認識漁港碼頭、冷鏈物流倉、海島市場、海關查驗與貨櫃堆場，理解漁獲冷鏈流程。" />
+  <meta property="og:title" content="海島港口物流與漁獲冷鏈 3D 互動地圖" />
+  <meta property="og:description" content="點地標看教材證據，跟著冷鏈路線逛完整個港區。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐟%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
@@ -143,6 +148,17 @@
       background: rgba(15, 23, 42, 0.4);
       border-radius: 9999px;
     }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 3px solid #fbbf24;
+      outline-offset: 2px;
+    }
+    @media (max-width: 640px) {
+      header .pointer-events-auto { max-width: calc(100vw - 24px); }
+      #hud-stats { display: none; }
+      footer button { min-height: 44px; }
+      .landmark-pill { font-size: 10px; padding: 4px 8px; }
+      #guide-card { bottom: 190px; }
+    }
     .custom-scroll::-webkit-scrollbar-thumb {
       background: rgba(148, 163, 184, 0.45);
       border-radius: 9999px;
@@ -152,6 +168,11 @@
 <body>
   <div id="canvas-container"></div>
   <div id="labels-layer"></div>
+
+  <div id="first-person-hint" class="fixed left-1/2 top-1/2 z-30 hidden -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none" aria-hidden="true">
+    <div class="text-2xl font-bold text-amber-300 drop-shadow">＋</div>
+    <div class="mt-16 rounded-full bg-slate-950/80 px-3 py-1 text-xs text-slate-100">WASD 移動 · 拖曳看向 · V 切換視角</div>
+  </div>
 
   <div id="greet-bubble" class="px-4 py-2 rounded-full bg-amber-400/95 text-slate-950 font-bold text-sm shadow-xl border border-amber-200">
     👋 港區同仁您好！漁獲冷鏈與物流作業平安順利！
@@ -220,7 +241,7 @@
     <div class="pointer-events-auto mx-auto w-full max-w-5xl rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/70 p-2.5 sm:p-3 shadow-2xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 flex-1 min-w-[220px]">
         <button type="button" id="btn-auto-time" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer shrink-0">
-          ⏸ 暫停
+          ▶ 自動
         </button>
         <label for="time-slider" class="text-xs text-slate-300 font-medium shrink-0">時間軸</label>
         <input id="time-slider" type="range" min="0" max="24" step="0.1" value="7" class="w-full accent-sky-400 cursor-pointer" />
@@ -252,6 +273,7 @@
         <button type="button" id="btn-about-project" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 transition cursor-pointer">
           📘 關於本專題
         </button>
+        <button type="button" id="btn-quality" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">畫質：高</button>
         <button type="button" id="btn-bike" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer">
           🚲 單車 (E)
         </button>
@@ -586,7 +608,7 @@
     let greetTimer = 0;
 
     let currentHour = 7.0;
-    let isAutoTime = true;
+    let isAutoTime = false;
     let manualNightOverride = null;
     let floorViewMode = 'all'; // 'all' | '1' | '2'
 
@@ -613,6 +635,7 @@
     };
 
     let selectedLandmarkId = null;
+    const visitedLandmarkIds = new Set();
     let lastFrameTime = performance.now();
 
     const dom = {
@@ -692,11 +715,9 @@
       }
       if (dom.stats) {
         dom.stats.innerHTML = [
-          `<span>節點：${MAP_CONFIG.landmarks.length}</span>`,
-          `<span>物流路線：${sched.routes.length}</span>`,
-          `<span>巡檢/作業人員：${activeNpcs.length}</span>`,
-          `<span>漁船/港艇：${activeVessels.length}</span>`,
-          `<span>樹木：${treeMeshes.length}</span>`
+          `<span>地標節點：${MAP_CONFIG.landmarks.length}</span>`,
+          `<span>目前啟用路線：${sched.routes.length}</span>`,
+          `<span>已看地標：${visitedLandmarkIds.size} / ${MAP_CONFIG.landmarks.length}</span>`
         ].join('');
       }
     }
@@ -727,6 +748,8 @@
 
         rel.arrowGroup.traverse((child) => {
           if (child.isMesh && child.material) {
+            child.material.transparent = true;
+            child.material.opacity = VIEW_MODES[viewModeIndex] === 'first' ? 0.16 : 0.96;
             if (isConnectedToSelected) {
               child.material.color.setHex(0xfbbf24);
               child.material.emissive.setHex(0xd97706);
@@ -765,8 +788,8 @@
     function applyFloorFilter() {
       const labels = {
         all: '樓層：全部樓層 (1F+2F)',
-        '1': '樓層：1F 作業層',
-        '2': '樓層：2F 監控/保鮮層'
+        '1': '樓層：1F 作業層（已隱藏 2F）',
+        '2': '樓層：2F 監控/保鮮層（已隱藏 1F）'
       };
       if (dom.floorBadge) {
         dom.floorBadge.textContent = labels[floorViewMode] || labels.all;
@@ -1202,6 +1225,8 @@
         const labelEl = document.createElement('button');
         labelEl.type = 'button';
         labelEl.className = 'landmark-label';
+        labelEl.tabIndex = -1;
+        labelEl.setAttribute('aria-hidden', 'true');
         labelEl.innerHTML = `<span class="landmark-pill"><span class="landmark-dot"></span><span>${lm.name}</span></span>`;
         labelEl.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1219,7 +1244,7 @@
           const qBtn = document.createElement('button');
           qBtn.type = 'button';
           qBtn.className = 'px-2.5 py-1 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white border border-slate-600/60 transition cursor-pointer shrink-0';
-          qBtn.textContent = lm.name;
+          qBtn.textContent = `${MAP_CONFIG.landmarks.indexOf(lm) + 1} ${lm.name}`;
           qBtn.addEventListener('click', () => openLessonModal(lm.id));
           dom.quickBar.appendChild(qBtn);
         }
@@ -1260,7 +1285,7 @@
         shaft.position.z = shaftLen / 2;
         shaft.castShadow = true;
 
-        const head = new THREE.Mesh(new THREE.ConeGeometry(0.88, 2.2, 12), arrowMat);
+        const head = new THREE.Mesh(new THREE.ConeGeometry(1.25, 3.0, 12), arrowMat);
         head.rotation.x = Math.PI / 2;
         head.position.z = shaftLen + 1.0;
         head.castShadow = true;
@@ -1272,7 +1297,7 @@
 
         const labelEl = document.createElement('div');
         labelEl.className = 'relation-label';
-        labelEl.textContent = rel.verb;
+        labelEl.textContent = `${MAP_CONFIG.landmarks.indexOf(src) + 1}→${MAP_CONFIG.landmarks.indexOf(dst) + 1} ${rel.verb}`;
         dom.labelsLayer.appendChild(labelEl);
 
         const midPos = new THREE.Vector3().lerpVectors(insetStart, insetEnd, 0.5).add(new THREE.Vector3(0, 1.9, 0));
@@ -1627,6 +1652,9 @@
         orbit: '視角：360° 全景'
       };
       dom.viewBadge.textContent = names[mode];
+      const fpHint = document.getElementById('first-person-hint');
+      if (fpHint) fpHint.classList.toggle('hidden', mode !== 'first');
+      refreshRelationHighlightAndEvidence();
       if (mode === 'follow' && orbitDistance > 52) orbitDistance = 44;
       if (mode === 'orbit' && orbitDistance < 60) orbitDistance = window.innerWidth < 700 ? 88 : 68;
       if (mode === 'first' && avatarGroup) {
@@ -1875,11 +1903,14 @@
       if (!lm) return;
 
       selectedLandmarkId = lm.id;
+      visitedLandmarkIds.add(lm.id);
+      updateHudStats();
+      if (visitedLandmarkIds.size === MAP_CONFIG.landmarks.length && dom.evidenceLine) dom.evidenceLine.textContent = '流程完成：漁港碼頭 → 冷鏈物流倉 → 海島市場 → 海關查驗 → 貨櫃堆場 → 回到碼頭。';
       refreshRelationHighlightAndEvidence();
 
-      dom.modalStyleBadge.textContent = `兩層設施：${lm.style}`;
+      dom.modalStyleBadge.textContent = '兩層港區設施';
       dom.modalTitle.textContent = lm.name;
-      dom.modalCoord.textContent = `海島座標：X ${lm.pos.x}, Z ${lm.pos.z}`;
+      dom.modalCoord.textContent = `位置：港區${lm.pos.x < -20 ? '西側' : lm.pos.x > 15 ? '東側' : '中央'}${lm.pos.z < 0 ? '靠海側' : '內陸側'} · 參觀順序 ${MAP_CONFIG.landmarks.indexOf(lm) + 1} / ${MAP_CONFIG.landmarks.length}`;
       dom.modalSummary.textContent = lm.summary;
       dom.modalFloors.textContent = lm.floorInfo || '1F 地面作業層、2F 上層監控與跨層通道。';
 
@@ -2249,8 +2280,8 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
 
-      if (isAutoTime) {
-        currentHour = (currentHour + dt * 0.45) % 24;
+      if (isAutoTime && dom.modal.classList.contains('hidden')) {
+        currentHour = (currentHour + dt * 0.12) % 24;
         applyTimeAndLighting();
       }
 
@@ -2292,6 +2323,19 @@
       document.getElementById('btn-about-project').addEventListener('click', function () { about.classList.remove('hidden'); about.classList.add('flex'); });
       document.getElementById('btn-close-about').addEventListener('click', function () { about.classList.add('hidden'); about.classList.remove('flex'); });
       about.addEventListener('click', function (e) { if (e.target === about) { about.classList.add('hidden'); about.classList.remove('flex'); } });
+      var qualityBtn = document.getElementById('btn-quality');
+      var lowQuality = false;
+      qualityBtn.addEventListener('click', function () {
+        lowQuality = !lowQuality;
+        qualityBtn.textContent = lowQuality ? '畫質：省電' : '畫質：高';
+        try {
+          if (renderer) {
+            renderer.setPixelRatio(lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = !lowQuality;
+            if (scene) scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
+          }
+        } catch (e) {}
+      });
       var hudBtn = document.getElementById('btn-toggle-hud');
       var hudParts = ['hud-roles', 'hud-evidence', 'hud-stats'].map(function (id) { return document.getElementById(id); });
       hudBtn.addEventListener('click', function () {
