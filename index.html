@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>海島港口物流與漁獲冷鏈 3D 互動地圖</title>
+  <meta name="description" content="操作 3D 港區地圖，依序認識漁港碼頭、冷鏈物流倉、海島市場、海關查驗與貨櫃堆場，理解漁獲冷鏈流程。" />
+  <meta property="og:title" content="海島港口物流與漁獲冷鏈 3D 互動地圖" />
+  <meta property="og:description" content="點地標看教材證據，跟著冷鏈路線逛完整個港區。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐟%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
@@ -236,7 +241,7 @@
     <div class="pointer-events-auto mx-auto w-full max-w-5xl rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/70 p-2.5 sm:p-3 shadow-2xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 flex-1 min-w-[220px]">
         <button type="button" id="btn-auto-time" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer shrink-0">
-          ⏸ 暫停
+          ▶ 自動
         </button>
         <label for="time-slider" class="text-xs text-slate-300 font-medium shrink-0">時間軸</label>
         <input id="time-slider" type="range" min="0" max="24" step="0.1" value="7" class="w-full accent-sky-400 cursor-pointer" />
@@ -602,7 +607,7 @@
     let greetTimer = 0;
 
     let currentHour = 7.0;
-    let isAutoTime = true;
+    let isAutoTime = false;
     let manualNightOverride = null;
     let floorViewMode = 'all'; // 'all' | '1' | '2'
 
@@ -708,11 +713,8 @@
       }
       if (dom.stats) {
         dom.stats.innerHTML = [
-          `<span>節點：${MAP_CONFIG.landmarks.length}</span>`,
-          `<span>物流路線：${sched.routes.length}</span>`,
-          `<span>巡檢/作業人員：${activeNpcs.length}</span>`,
-          `<span>漁船/港艇：${activeVessels.length}</span>`,
-          `<span>樹木：${treeMeshes.length}</span>`
+          `<span>地標節點：${MAP_CONFIG.landmarks.length}</span>`,
+          `<span>目前啟用路線：${sched.routes.length}</span>`
         ].join('');
       }
     }
@@ -783,8 +785,8 @@
     function applyFloorFilter() {
       const labels = {
         all: '樓層：全部樓層 (1F+2F)',
-        '1': '樓層：1F 作業層',
-        '2': '樓層：2F 監控/保鮮層'
+        '1': '樓層：1F 作業層（已隱藏 2F）',
+        '2': '樓層：2F 監控/保鮮層（已隱藏 1F）'
       };
       if (dom.floorBadge) {
         dom.floorBadge.textContent = labels[floorViewMode] || labels.all;
@@ -1280,7 +1282,7 @@
         shaft.position.z = shaftLen / 2;
         shaft.castShadow = true;
 
-        const head = new THREE.Mesh(new THREE.ConeGeometry(0.88, 2.2, 12), arrowMat);
+        const head = new THREE.Mesh(new THREE.ConeGeometry(1.25, 3.0, 12), arrowMat);
         head.rotation.x = Math.PI / 2;
         head.position.z = shaftLen + 1.0;
         head.castShadow = true;
@@ -1292,7 +1294,7 @@
 
         const labelEl = document.createElement('div');
         labelEl.className = 'relation-label';
-        labelEl.textContent = rel.verb;
+        labelEl.textContent = `${MAP_CONFIG.landmarks.indexOf(src) + 1}→${MAP_CONFIG.landmarks.indexOf(dst) + 1} ${rel.verb}`;
         dom.labelsLayer.appendChild(labelEl);
 
         const midPos = new THREE.Vector3().lerpVectors(insetStart, insetEnd, 0.5).add(new THREE.Vector3(0, 1.9, 0));
@@ -1900,9 +1902,9 @@
       selectedLandmarkId = lm.id;
       refreshRelationHighlightAndEvidence();
 
-      dom.modalStyleBadge.textContent = `兩層設施：${lm.style}`;
+      dom.modalStyleBadge.textContent = '兩層港區設施';
       dom.modalTitle.textContent = lm.name;
-      dom.modalCoord.textContent = `海島座標：X ${lm.pos.x}, Z ${lm.pos.z}`;
+      dom.modalCoord.textContent = `位置：港區${lm.pos.x < -20 ? '西側' : lm.pos.x > 15 ? '東側' : '中央'}${lm.pos.z < 0 ? '靠海側' : '內陸側'} · 參觀順序 ${MAP_CONFIG.landmarks.indexOf(lm) + 1} / ${MAP_CONFIG.landmarks.length}`;
       dom.modalSummary.textContent = lm.summary;
       dom.modalFloors.textContent = lm.floorInfo || '1F 地面作業層、2F 上層監控與跨層通道。';
 
@@ -2272,8 +2274,8 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
       lastFrameTime = now;
 
-      if (isAutoTime) {
-        currentHour = (currentHour + dt * 0.45) % 24;
+      if (isAutoTime && dom.modal.classList.contains('hidden')) {
+        currentHour = (currentHour + dt * 0.12) % 24;
         applyTimeAndLighting();
       }
 
