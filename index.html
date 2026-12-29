@@ -277,6 +277,15 @@
         <button type="button" id="btn-about-project" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 transition cursor-pointer">
           📘 關於本專題
         </button>
+        <button type="button" id="btn-tour" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">▶ 導覽流程</button>
+        <button type="button" id="btn-quiz" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-violet-500/25 hover:bg-violet-500/40 text-violet-200 border border-violet-400/40 transition cursor-pointer">📝 小測驗</button>
+        <button type="button" id="btn-reset-view" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">⌂ 重置視角</button>
+        <button type="button" id="btn-share" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">🔗 分享</button>
+        <button type="button" id="btn-shot" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">📸 截圖</button>
+        <button type="button" id="btn-font" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">A+ 字體</button>
+        <select id="landmark-search" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-600/60 cursor-pointer" aria-label="搜尋地標">
+          <option value="">🔎 找地標</option>
+        </select>
         <button type="button" id="btn-quality" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">畫質：高</button>
         <button type="button" id="btn-bike" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer">
           🚲 單車 (E)
@@ -340,6 +349,7 @@
           <a id="modal-query-link" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition">
             🔎 外部地圖／參考查詢
           </a>
+          <button type="button" id="btn-next-landmark" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer">下一個地標 →</button>
           <button type="button" id="btn-modal-done" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">
             關閉 (ESC)
           </button>
@@ -387,6 +397,21 @@
       <button type="button" id="btn-close-complete" class="mt-4 w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-sm font-bold text-white">繼續逛港區</button>
     </div>
   </div>
+
+  <div id="minimap-wrap" class="fixed right-3 bottom-36 sm:bottom-32 z-20 rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/70 p-2 shadow-xl" aria-label="港區小地圖">
+    <div class="flex items-center justify-between gap-2 px-1 pb-1"><span class="text-[11px] font-bold text-slate-200">港區小地圖</span><span id="compass" class="text-[11px] text-sky-300">🧭 北</span></div>
+    <canvas id="minimap" width="150" height="110" class="rounded-xl bg-sky-950/80"></canvas>
+  </div>
+
+  <div id="quiz-card" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+    <div class="w-full max-w-md rounded-3xl bg-slate-900 border border-violet-400/40 shadow-2xl p-5">
+      <div class="flex items-start justify-between gap-3"><h2 id="quiz-title" class="text-lg font-bold text-white">📝 冷鏈小測驗</h2>
+      <button type="button" id="btn-close-quiz" class="h-9 w-9 rounded-full bg-slate-800 text-slate-200 border border-slate-600/70" aria-label="關閉測驗">✕</button></div>
+      <div id="quiz-body" class="mt-4 text-sm text-slate-200"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed left-1/2 top-5 z-50 hidden -translate-x-1/2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-2xl" role="status"></div>
 
   <div id="error-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] rounded-2xl bg-rose-950/95 border border-rose-500/60 px-4 py-3 text-xs text-rose-100 shadow-2xl"></div>
 
@@ -2340,6 +2365,69 @@
       document.getElementById('btn-about-project').addEventListener('click', function () { about.classList.remove('hidden'); about.classList.add('flex'); });
       document.getElementById('btn-close-about').addEventListener('click', function () { about.classList.add('hidden'); about.classList.remove('flex'); });
       about.addEventListener('click', function (e) { if (e.target === about) { about.classList.add('hidden'); about.classList.remove('flex'); } });
+
+      var toast = document.getElementById('toast');
+      var showToast = function (msg) { toast.textContent = msg; toast.classList.remove('hidden'); setTimeout(function(){toast.classList.add('hidden');}, 2200); };
+      var searchSel = document.getElementById('landmark-search');
+      try { MAP_CONFIG.landmarks.forEach(function(lm,i){ var o=document.createElement('option'); o.value=lm.id; o.textContent=(i+1)+' '+lm.name; searchSel.appendChild(o); }); } catch(e) {}
+      searchSel.addEventListener('change', function(){ if(searchSel.value) openLessonModal(searchSel.value); searchSel.value=''; });
+      document.getElementById('btn-next-landmark').addEventListener('click', function(){
+        try { var idx = MAP_CONFIG.landmarks.findIndex(function(x){return x.id===selectedLandmarkId;}); var next = MAP_CONFIG.landmarks[(idx+1)%MAP_CONFIG.landmarks.length]; openLessonModal(next.id); } catch(e) {}
+      });
+      var tourTimer = null;
+      document.getElementById('btn-tour').addEventListener('click', function(){
+        var i = 0; var btn = this;
+        if (tourTimer) { clearInterval(tourTimer); tourTimer=null; btn.textContent='▶ 導覽流程'; showToast('導覽已停止'); return; }
+        btn.textContent='⏸ 停止導覽';
+        var step = function(){ try { openLessonModal(MAP_CONFIG.landmarks[i].id); } catch(e) {} i++; if(i>=MAP_CONFIG.landmarks.length){ clearInterval(tourTimer); tourTimer=null; btn.textContent='▶ 導覽流程'; } };
+        step(); tourTimer = setInterval(step, 4200);
+      });
+      document.getElementById('btn-reset-view').addEventListener('click', function(){
+        try { viewModeIndex = 2; orbitYaw = 0.45; orbitPitch = 0.60; orbitDistance = window.innerWidth < 700 ? 88 : 68; document.getElementById('hud-view-badge').textContent='視角：360° 全景'; document.getElementById('first-person-hint').classList.add('hidden'); refreshRelationHighlightAndEvidence(); showToast('視角已重置'); } catch(e) {}
+      });
+      document.getElementById('btn-share').addEventListener('click', function(){
+        var url = 'https://michae951123.github.io/ppp/';
+        if (navigator.share) navigator.share({title:'海島港口物流與漁獲冷鏈 3D 互動地圖', url:url}).catch(function(){});
+        else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function(){showToast('連結已複製');});
+        else showToast(url);
+      });
+      document.getElementById('btn-shot').addEventListener('click', function(){
+        try { if(renderer && scene && camera) renderer.render(scene,camera); var a=document.createElement('a'); a.download='海港3D地圖.png'; a.href=renderer.domElement.toDataURL('image/png'); a.click(); showToast('截圖已下載'); } catch(e){ showToast('截圖失敗，請用系統截圖'); }
+      });
+      var bigFont=false;
+      document.getElementById('btn-font').addEventListener('click', function(){ bigFont=!bigFont; document.documentElement.style.fontSize=bigFont?'18px':''; showToast(bigFont?'字體已放大':'字體已還原'); });
+      var quizData=[
+        {q:'漁獲卸載後，第一站應該去哪裡？', opts:['冷鏈物流倉／冷藏庫','海島市場','貨櫃堆場'], ans:0, why:'先保鮮，才能維持品質。'},
+        {q:'哪個節點負責報關檢疫與查驗放行？', opts:['漁港碼頭','海關查驗中心','冷鏈物流倉'], ans:1, why:'海關查驗中心負責合規流通。'},
+        {q:'冷鏈流程的最後分流節點是？', opts:['海島市場','漁港碼頭','貨櫃與漁獲堆場'], ans:2, why:'堆場分流後再回碼頭裝卸。'}
+      ];
+      var quizCard=document.getElementById('quiz-card'), quizBody=document.getElementById('quiz-body'), qi=0, score=0;
+      var renderQuiz=function(){
+        if(qi>=quizData.length){ quizBody.innerHTML='<p class="font-bold text-emerald-300">完成！你答對 '+score+' / '+quizData.length+' 題</p><button id="quiz-restart" class="mt-4 w-full rounded-xl bg-violet-600 px-3 py-2 font-bold text-white">再測一次</button>';
+          document.getElementById('quiz-restart').addEventListener('click',function(){qi=0;score=0;renderQuiz();}); return; }
+        var item=quizData[qi];
+        quizBody.innerHTML='<p class="text-xs text-slate-400">第 '+(qi+1)+' / '+quizData.length+' 題</p><p class="mt-2 font-bold">'+item.q+'</p>'+item.opts.map(function(o,i){return '<button data-i="'+i+'" class="quiz-opt mt-2 block w-full rounded-xl bg-slate-800 hover:bg-violet-600 px-3 py-2 text-left">'+o+'</button>';}).join('')+'<p id="quiz-why" class="mt-3 text-xs text-amber-200"></p>';
+        quizBody.querySelectorAll('.quiz-opt').forEach(function(b){ b.addEventListener('click',function(){
+          var ok=Number(b.dataset.i)===item.ans; if(ok)score++;
+          document.getElementById('quiz-why').textContent=(ok?'答對了！':'答錯了。')+item.why;
+          setTimeout(function(){qi++;renderQuiz();},1100);
+        });});
+      };
+      document.getElementById('btn-quiz').addEventListener('click',function(){qi=0;score=0;renderQuiz();quizCard.classList.remove('hidden');quizCard.classList.add('flex');});
+      document.getElementById('btn-close-quiz').addEventListener('click',function(){quizCard.classList.add('hidden');quizCard.classList.remove('flex');});
+      var mm=document.getElementById('minimap'), mctx=mm.getContext('2d');
+      var drawMinimap=function(){
+        try{
+          mctx.clearRect(0,0,150,110); mctx.fillStyle='#082f49'; mctx.fillRect(0,0,150,110);
+          mctx.fillStyle='#14532d'; mctx.beginPath(); mctx.ellipse(75,55,62,42,0,0,Math.PI*2); mctx.fill();
+          MAP_CONFIG.landmarks.forEach(function(lm,i){ var x=75+lm.pos.x*1.15, y=55+lm.pos.z*1.15; mctx.fillStyle=visitedLandmarkIds.has(lm.id)?'#34d399':'#fbbf24'; mctx.beginPath(); mctx.arc(x,y,7,0,Math.PI*2); mctx.fill(); mctx.fillStyle='#111827'; mctx.font='bold 9px sans-serif'; mctx.textAlign='center'; mctx.fillText(String(i+1),x,y+3); });
+          if(avatarGroup){ mctx.fillStyle='#f87171'; mctx.beginPath(); mctx.arc(75+avatarGroup.position.x*1.15,55+avatarGroup.position.z*1.15,4,0,Math.PI*2); mctx.fill(); }
+          var dirs=['北','東北','東','東南','南','西南','西','西北']; var d=dirs[Math.round(((orbitYaw%(Math.PI*2))+Math.PI*2)/(Math.PI/4))%8];
+          document.getElementById('compass').textContent='🧭 '+d;
+        }catch(e){}
+      };
+      setInterval(drawMinimap,500); drawMinimap();
+
       var completeCard = document.getElementById('complete-card');
       document.getElementById('btn-close-complete').addEventListener('click', function () { completeCard.classList.add('hidden'); completeCard.classList.remove('flex'); });
       var qualityBtn = document.getElementById('btn-quality');
