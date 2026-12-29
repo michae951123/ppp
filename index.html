@@ -2367,7 +2367,7 @@
       about.addEventListener('click', function (e) { if (e.target === about) { about.classList.add('hidden'); about.classList.remove('flex'); } });
 
       var toast = document.getElementById('toast');
-      var showToast = function (msg) { toast.textContent = msg; toast.classList.remove('hidden'); setTimeout(function(){toast.classList.add('hidden');}, 2200); };
+      var showToast = function (msg) { toast.textContent = msg; toast.classList.remove('hidden'); setTimeout(function(){toast.classList.add('hidden');}, 3500); };
       var searchSel = document.getElementById('landmark-search');
       try { MAP_CONFIG.landmarks.forEach(function(lm,i){ var o=document.createElement('option'); o.value=lm.id; o.textContent=(i+1)+' '+lm.name; searchSel.appendChild(o); }); } catch(e) {}
       searchSel.addEventListener('change', function(){ if(searchSel.value) openLessonModal(searchSel.value); searchSel.value=''; });
@@ -2388,7 +2388,7 @@
       document.getElementById('btn-share').addEventListener('click', function(){
         var url = 'https://michae951123.github.io/ppp/';
         if (navigator.share) navigator.share({title:'海島港口物流與漁獲冷鏈 3D 互動地圖', url:url}).catch(function(){});
-        else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function(){showToast('連結已複製');});
+        else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function(){showToast('連結已複製');}).catch(function(){showToast(url);});
         else showToast(url);
       });
       document.getElementById('btn-shot').addEventListener('click', function(){
@@ -2410,7 +2410,7 @@
         quizBody.querySelectorAll('.quiz-opt').forEach(function(b){ b.addEventListener('click',function(){
           var ok=Number(b.dataset.i)===item.ans; if(ok)score++;
           document.getElementById('quiz-why').textContent=(ok?'答對了！':'答錯了。')+item.why;
-          setTimeout(function(){qi++;renderQuiz();},1100);
+          b.style.background=ok?'#059669':'#dc2626'; quizBody.querySelectorAll('.quiz-opt').forEach(function(x){x.disabled=true;}); setTimeout(function(){qi++;renderQuiz();},2000);
         });});
       };
       document.getElementById('btn-quiz').addEventListener('click',function(){qi=0;score=0;renderQuiz();quizCard.classList.remove('hidden');quizCard.classList.add('flex');});
