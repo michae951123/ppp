@@ -245,6 +245,9 @@
         <button type="button" id="btn-view-mode" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/25 hover:bg-indigo-500/40 text-indigo-200 border border-indigo-400/40 transition cursor-pointer">
           🎥 視角 (V)
         </button>
+        <button type="button" id="btn-guide" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/40 transition cursor-pointer">
+          🧭 操作說明
+        </button>
         <button type="button" id="btn-bike" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer">
           🚲 單車 (E)
         </button>
@@ -313,6 +316,20 @@
       </div>
     </div>
   </div>
+
+  <aside id="guide-card" class="fixed left-3 bottom-36 sm:bottom-32 z-30 w-[min(340px,calc(100vw-24px))] rounded-2xl bg-slate-900/92 backdrop-blur-md border border-sky-400/40 p-4 shadow-2xl" aria-label="操作說明">
+    <div class="flex items-start justify-between gap-3">
+      <h2 class="text-sm font-bold text-white">第一次來？這樣逛港區</h2>
+      <button type="button" id="btn-close-guide" class="h-8 w-8 shrink-0 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70" aria-label="關閉操作說明">✕</button>
+    </div>
+    <p class="mt-2 text-xs leading-relaxed text-slate-200">建議順序：<strong class="text-sky-300">1 漁港碼頭 → 2 冷鏈物流倉 → 3 海島市場 → 4 海關查驗 → 5 貨櫃堆場</strong>，點地標看教材解說與證據。</p>
+    <ul class="mt-2 space-y-1 text-xs leading-relaxed text-slate-300">
+      <li>拖曳旋轉視角，滾輪或雙指縮放。</li>
+      <li>WASD／方向鍵移動主角，Shift 加速。</li>
+      <li>V 切換視角、E 單車、H 招呼、F 煙火、C 日夜。</li>
+    </ul>
+    <button type="button" id="btn-start-guide" class="mt-3 w-full rounded-xl bg-sky-600 hover:bg-sky-500 px-3 py-2 text-xs font-bold text-white">知道了，開始逛</button>
+  </aside>
 
   <div id="error-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-md w-[92%] rounded-2xl bg-rose-950/95 border border-rose-500/60 px-4 py-3 text-xs text-rose-100 shadow-2xl"></div>
 
@@ -2238,6 +2255,16 @@
         }, 100);
       }
     });
+  </script>
+  <script>
+    (function () {
+      var card = document.getElementById('guide-card');
+      var close = function () { card.classList.add('hidden'); try { localStorage.setItem('ppp-guide-seen', '1'); } catch (e) {} };
+      if (localStorage.getItem('ppp-guide-seen') === '1') card.classList.add('hidden');
+      document.getElementById('btn-close-guide').addEventListener('click', close);
+      document.getElementById('btn-start-guide').addEventListener('click', close);
+      document.getElementById('btn-guide').addEventListener('click', function () { card.classList.remove('hidden'); });
+    })();
   </script>
 </body>
 </html>
