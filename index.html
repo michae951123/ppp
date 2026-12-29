@@ -273,6 +273,7 @@
         <button type="button" id="btn-about-project" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 transition cursor-pointer">
           📘 關於本專題
         </button>
+        <button type="button" id="btn-quality" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/60 transition cursor-pointer">畫質：高</button>
         <button type="button" id="btn-bike" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/40 transition cursor-pointer">
           🚲 單車 (E)
         </button>
@@ -634,6 +635,7 @@
     };
 
     let selectedLandmarkId = null;
+    const visitedLandmarkIds = new Set();
     let lastFrameTime = performance.now();
 
     const dom = {
@@ -714,7 +716,8 @@
       if (dom.stats) {
         dom.stats.innerHTML = [
           `<span>地標節點：${MAP_CONFIG.landmarks.length}</span>`,
-          `<span>目前啟用路線：${sched.routes.length}</span>`
+          `<span>目前啟用路線：${sched.routes.length}</span>`,
+          `<span>已看地標：${visitedLandmarkIds.size} / ${MAP_CONFIG.landmarks.length}</span>`
         ].join('');
       }
     }
@@ -1900,6 +1903,9 @@
       if (!lm) return;
 
       selectedLandmarkId = lm.id;
+      visitedLandmarkIds.add(lm.id);
+      updateHudStats();
+      if (visitedLandmarkIds.size === MAP_CONFIG.landmarks.length && dom.evidenceLine) dom.evidenceLine.textContent = '流程完成：漁港碼頭 → 冷鏈物流倉 → 海島市場 → 海關查驗 → 貨櫃堆場 → 回到碼頭。';
       refreshRelationHighlightAndEvidence();
 
       dom.modalStyleBadge.textContent = '兩層港區設施';
@@ -2317,6 +2323,19 @@
       document.getElementById('btn-about-project').addEventListener('click', function () { about.classList.remove('hidden'); about.classList.add('flex'); });
       document.getElementById('btn-close-about').addEventListener('click', function () { about.classList.add('hidden'); about.classList.remove('flex'); });
       about.addEventListener('click', function (e) { if (e.target === about) { about.classList.add('hidden'); about.classList.remove('flex'); } });
+      var qualityBtn = document.getElementById('btn-quality');
+      var lowQuality = false;
+      qualityBtn.addEventListener('click', function () {
+        lowQuality = !lowQuality;
+        qualityBtn.textContent = lowQuality ? '畫質：省電' : '畫質：高';
+        try {
+          if (renderer) {
+            renderer.setPixelRatio(lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+            renderer.shadowMap.enabled = !lowQuality;
+            if (scene) scene.traverse(function (o) { if (o.material) o.material.needsUpdate = true; });
+          }
+        } catch (e) {}
+      });
       var hudBtn = document.getElementById('btn-toggle-hud');
       var hudParts = ['hud-roles', 'hud-evidence', 'hud-stats'].map(function (id) { return document.getElementById(id); });
       hudBtn.addEventListener('click', function () {
