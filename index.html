@@ -143,6 +143,17 @@
       background: rgba(15, 23, 42, 0.4);
       border-radius: 9999px;
     }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 3px solid #fbbf24;
+      outline-offset: 2px;
+    }
+    @media (max-width: 640px) {
+      header .pointer-events-auto { max-width: calc(100vw - 24px); }
+      #hud-stats { display: none; }
+      footer button { min-height: 44px; }
+      .landmark-pill { font-size: 10px; padding: 4px 8px; }
+      #guide-card { bottom: 190px; }
+    }
     .custom-scroll::-webkit-scrollbar-thumb {
       background: rgba(148, 163, 184, 0.45);
       border-radius: 9999px;
@@ -152,6 +163,11 @@
 <body>
   <div id="canvas-container"></div>
   <div id="labels-layer"></div>
+
+  <div id="first-person-hint" class="fixed left-1/2 top-1/2 z-30 hidden -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none" aria-hidden="true">
+    <div class="text-2xl font-bold text-amber-300 drop-shadow">＋</div>
+    <div class="mt-16 rounded-full bg-slate-950/80 px-3 py-1 text-xs text-slate-100">WASD 移動 · 拖曳看向 · V 切換視角</div>
+  </div>
 
   <div id="greet-bubble" class="px-4 py-2 rounded-full bg-amber-400/95 text-slate-950 font-bold text-sm shadow-xl border border-amber-200">
     👋 港區同仁您好！漁獲冷鏈與物流作業平安順利！
@@ -727,6 +743,8 @@
 
         rel.arrowGroup.traverse((child) => {
           if (child.isMesh && child.material) {
+            child.material.transparent = true;
+            child.material.opacity = VIEW_MODES[viewModeIndex] === 'first' ? 0.16 : 0.96;
             if (isConnectedToSelected) {
               child.material.color.setHex(0xfbbf24);
               child.material.emissive.setHex(0xd97706);
@@ -1202,6 +1220,8 @@
         const labelEl = document.createElement('button');
         labelEl.type = 'button';
         labelEl.className = 'landmark-label';
+        labelEl.tabIndex = -1;
+        labelEl.setAttribute('aria-hidden', 'true');
         labelEl.innerHTML = `<span class="landmark-pill"><span class="landmark-dot"></span><span>${lm.name}</span></span>`;
         labelEl.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -1219,7 +1239,7 @@
           const qBtn = document.createElement('button');
           qBtn.type = 'button';
           qBtn.className = 'px-2.5 py-1 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-sky-600 text-slate-200 hover:text-white border border-slate-600/60 transition cursor-pointer shrink-0';
-          qBtn.textContent = lm.name;
+          qBtn.textContent = `${MAP_CONFIG.landmarks.indexOf(lm) + 1} ${lm.name}`;
           qBtn.addEventListener('click', () => openLessonModal(lm.id));
           dom.quickBar.appendChild(qBtn);
         }
@@ -1627,6 +1647,9 @@
         orbit: '視角：360° 全景'
       };
       dom.viewBadge.textContent = names[mode];
+      const fpHint = document.getElementById('first-person-hint');
+      if (fpHint) fpHint.classList.toggle('hidden', mode !== 'first');
+      refreshRelationHighlightAndEvidence();
       if (mode === 'follow' && orbitDistance > 52) orbitDistance = 44;
       if (mode === 'orbit' && orbitDistance < 60) orbitDistance = window.innerWidth < 700 ? 88 : 68;
       if (mode === 'first' && avatarGroup) {
