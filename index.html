@@ -159,16 +159,17 @@
 
   <!-- 頂部資訊、樓層切換與三時段切換 -->
   <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
-    <div class="pointer-events-auto max-w-full sm:max-w-lg rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/70 p-3 shadow-2xl">
+    <div class="pointer-events-auto max-w-full sm:max-w-md rounded-2xl bg-slate-900/85 backdrop-blur-md border border-slate-700/70 p-3 shadow-2xl">
       <div class="flex items-center gap-2">
         <span class="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-sky-500/20 text-sky-300 border border-sky-400/40 text-sm font-bold">🐟</span>
         <h1 id="hud-scene-title" class="text-base sm:text-lg font-bold tracking-tight text-white truncate">海島港口物流與漁獲冷鏈 3D 互動地圖</h1>
+        <button type="button" id="btn-toggle-hud" class="ml-auto shrink-0 rounded-lg bg-slate-800 hover:bg-slate-700 px-2 py-1 text-[11px] font-semibold text-slate-200 border border-slate-600/60" aria-expanded="true">收合資訊</button>
       </div>
       <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300">
         <span id="hud-clock" class="font-mono font-semibold text-sky-300">07:00</span>
         <span id="hud-phase-badge" class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200 border border-sky-400/30 font-medium">07:00 晨間漁船靠泊與巡檢</span>
         <span id="hud-floor-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-medium">樓層：全部樓層 (1F+2F)</span>
-        <span id="hud-view-badge" class="text-slate-400">視角：跟隨主角</span>
+        <span id="hud-view-badge" class="text-slate-400">視角：360° 全景</span>
         <span id="hud-transport-badge" class="text-emerald-300">步行中</span>
       </div>
       <div id="hud-roles" class="mt-1 text-[11px] text-sky-200/90 truncate">
@@ -569,10 +570,10 @@
     let floorViewMode = 'all'; // 'all' | '1' | '2'
 
     const VIEW_MODES = ['follow', 'first', 'orbit'];
-    let viewModeIndex = 0;
-    let orbitYaw = 0.65;
-    let orbitPitch = 0.52;
-    let orbitDistance = 44;
+    let viewModeIndex = 2;
+    let orbitYaw = 0.45;
+    let orbitPitch = 0.60;
+    let orbitDistance = window.innerWidth < 700 ? 88 : 68;
     let firstPersonYaw = 0;
     let firstPersonPitch = 0.05;
 
@@ -1605,6 +1606,8 @@
         orbit: '視角：360° 全景'
       };
       dom.viewBadge.textContent = names[mode];
+      if (mode === 'follow' && orbitDistance > 52) orbitDistance = 44;
+      if (mode === 'orbit' && orbitDistance < 60) orbitDistance = window.innerWidth < 700 ? 88 : 68;
       if (mode === 'first' && avatarGroup) {
         firstPersonYaw = avatarYaw;
         firstPersonPitch = 0.04;
@@ -1708,7 +1711,7 @@
           )
         );
       } else {
-        const dist = Math.max(24, Math.min(115, orbitDistance * 1.45));
+        const dist = Math.max(24, Math.min(115, orbitDistance));
         camera.position.lerp(
           new THREE.Vector3(
             Math.sin(orbitYaw) * Math.cos(orbitPitch) * dist,
@@ -1717,7 +1720,7 @@
           ),
           0.12
         );
-        camera.lookAt(new THREE.Vector3(0, 2, 0));
+        camera.lookAt(new THREE.Vector3(-8, 2, 0));
       }
     }
 
@@ -2177,7 +2180,7 @@
         const width = dom.container.clientWidth || window.innerWidth;
         const height = dom.container.clientHeight || window.innerHeight;
         camera = new THREE.PerspectiveCamera(52, width / height, 0.5, 950);
-        camera.position.set(16, 34, 48);
+        camera.position.set(24, 52, 72);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         renderer.setSize(width, height);
@@ -2264,6 +2267,14 @@
       document.getElementById('btn-close-guide').addEventListener('click', close);
       document.getElementById('btn-start-guide').addEventListener('click', close);
       document.getElementById('btn-guide').addEventListener('click', function () { card.classList.remove('hidden'); });
+      var hudBtn = document.getElementById('btn-toggle-hud');
+      var hudParts = ['hud-roles', 'hud-evidence', 'hud-stats'].map(function (id) { return document.getElementById(id); });
+      hudBtn.addEventListener('click', function () {
+        var collapsed = hudParts[0].classList.toggle('hidden');
+        hudParts.slice(1).forEach(function (el) { el.classList.toggle('hidden', collapsed); });
+        hudBtn.textContent = collapsed ? '展開資訊' : '收合資訊';
+        hudBtn.setAttribute('aria-expanded', String(!collapsed));
+      });
     })();
   </script>
 </body>
